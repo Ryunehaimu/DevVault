@@ -17,6 +17,7 @@ export default async function UsersPage() {
         email: true,
         role: true,
         avatarInitials: true,
+        canAccessVault: true,
         clientId: true,
         client: { select: { id: true, companyName: true } },
         projectMembers: { select: { projectId: true } },

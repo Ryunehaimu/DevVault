@@ -27,13 +27,22 @@ const COLUMNS: Array<{
   { key: "DONE", label: "Done", dotColor: "bg-emerald-accent" },
 ];
 
+export interface AssigneeOption {
+  id: string;
+  name: string;
+  avatarInitials: string;
+  role: string;
+}
+
 export function KanbanBoardClient({
   projectId,
   initialTasks,
+  assignees = [],
   canEdit,
 }: {
   projectId: string;
   initialTasks: TaskItem[];
+  assignees?: AssigneeOption[];
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -51,6 +60,9 @@ export function KanbanBoardClient({
   const [newPriority, setNewPriority] = useState<TaskItem["priority"]>("MEDIUM");
   const [newTag, setNewTag] = useState("Frontend");
   const [newSprint, setNewSprint] = useState("Sprint 1");
+  const [newAssigneeInitials, setNewAssigneeInitials] = useState(
+    assignees[0]?.avatarInitials || "AD"
+  );
   const [newDueDate, setNewDueDate] = useState("");
   const [newStatus, setNewStatus] = useState<TaskItem["status"]>("BACKLOG");
 
@@ -100,6 +112,7 @@ export function KanbanBoardClient({
         ? sprintFilter
         : uniqueSprints[uniqueSprints.length - 1] || "Sprint 1"
     );
+    setNewAssigneeInitials(assignees[0]?.avatarInitials || "AD");
     setNewDueDate("");
     setNewStatus("BACKLOG");
     setModalOpen(true);
@@ -111,6 +124,7 @@ export function KanbanBoardClient({
     setNewPriority(t.priority);
     setNewTag(t.tag);
     setNewSprint(t.sprint || "Sprint 1");
+    setNewAssigneeInitials(t.assigneeInitials || assignees[0]?.avatarInitials || "AD");
     setNewDueDate(t.dueDate ? t.dueDate.slice(0, 10) : "");
     setNewStatus(t.status);
     setModalOpen(true);
@@ -128,6 +142,7 @@ export function KanbanBoardClient({
           priority: newPriority,
           tag: newTag,
           sprint: newSprint.trim() || "Sprint 1",
+          assigneeInitials: newAssigneeInitials,
           status: newStatus,
           dueDate: newDueDate || undefined,
         }),
@@ -152,6 +167,7 @@ export function KanbanBoardClient({
         priority: newPriority,
         tag: newTag,
         sprint: newSprint.trim() || "Sprint 1",
+        assigneeInitials: newAssigneeInitials,
         status: newStatus,
         dueDate: newDueDate || null,
       }),
@@ -293,7 +309,14 @@ export function KanbanBoardClient({
                 </span>
               </button>
             )}
-            <div className="w-6 h-6 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-[11px] font-medium">
+            <div
+              title={
+                assignees.find(
+                  (a) => a.avatarInitials === task.assigneeInitials
+                )?.name || task.assigneeInitials
+              }
+              className="w-6 h-6 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-[11px] font-medium"
+            >
               {task.assigneeInitials}
             </div>
           </div>
@@ -528,12 +551,40 @@ export function KanbanBoardClient({
                   <option value="Sprint 3" />
                 </datalist>
               </div>
-              <input
-                type="date"
-                value={newDueDate}
-                onChange={(e) => setNewDueDate(e.target.value)}
-                className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
-              />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-on-surface-variant">
+                    Assign To
+                  </label>
+                  <select
+                    value={newAssigneeInitials}
+                    onChange={(e) => setNewAssigneeInitials(e.target.value)}
+                    className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  >
+                    {assignees.map((a) => (
+                      <option key={a.id} value={a.avatarInitials}>
+                        {a.name} ({a.avatarInitials})
+                      </option>
+                    ))}
+                    {assignees.length === 0 && (
+                      <option value={newAssigneeInitials}>
+                        {newAssigneeInitials}
+                      </option>
+                    )}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-on-surface-variant">
+                    Due Date
+                  </label>
+                  <input
+                    type="date"
+                    value={newDueDate}
+                    onChange={(e) => setNewDueDate(e.target.value)}
+                    className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  />
+                </div>
+              </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { canAccessProjectVault, getSession } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { logAudit } from "@/lib/audit";
 
@@ -9,11 +9,8 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
-  if (!session || session.role !== "SUPER_ADMIN") {
-    return NextResponse.json(
-      { error: "Only Super Admin can reveal .env secrets" },
-      { status: 403 }
-    );
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
   const body = await req.json().catch(() => ({}));
@@ -23,6 +20,12 @@ export async function POST(
   });
   if (!env) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  if (!(await canAccessProjectVault(session, env.projectId))) {
+    return NextResponse.json(
+      { error: "Vault access required to reveal .env secrets" },
+      { status: 403 }
+    );
   }
 
   const envContent = decryptSecret(env.encryptedEnvContent);

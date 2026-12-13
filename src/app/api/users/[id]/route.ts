@@ -34,6 +34,9 @@ export async function PATCH(
   } else if (body.clientId !== undefined) {
     data.clientId = body.clientId || null;
   }
+  if (body.canAccessVault !== undefined) {
+    data.canAccessVault = Boolean(body.canAccessVault);
+  }
   if (body.password) {
     data.passwordHash = await bcrypt.hash(String(body.password), 10);
   }
@@ -61,6 +64,7 @@ export async function PATCH(
       role: true,
       avatarInitials: true,
       twoFactorEnabled: true,
+      canAccessVault: true,
       clientId: true,
       client: { select: { id: true, companyName: true } },
       projectMembers: { select: { projectId: true } },

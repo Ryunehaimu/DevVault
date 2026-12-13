@@ -17,6 +17,7 @@ export async function GET() {
       role: true,
       avatarInitials: true,
       twoFactorEnabled: true,
+      canAccessVault: true,
       clientId: true,
       client: { select: { id: true, companyName: true } },
       projectMembers: { select: { projectId: true } },
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
       passwordHash,
       role,
       avatarInitials: initials,
+      canAccessVault: role === "COLLABORATOR" ? Boolean(body.canAccessVault) : role === "SUPER_ADMIN",
       clientId: role === "CLIENT" && body.clientId ? body.clientId : null,
       ...(projectIds.length > 0
         ? {
@@ -91,6 +93,7 @@ export async function POST(req: Request) {
       role: true,
       avatarInitials: true,
       twoFactorEnabled: true,
+      canAccessVault: true,
       clientId: true,
       client: { select: { id: true, companyName: true } },
       projectMembers: { select: { projectId: true } },

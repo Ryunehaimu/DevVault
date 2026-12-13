@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { canEditProject, getSession } from "@/lib/auth";
+import { canAccessProjectVault, canEditProject, getSession } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { daysUntil } from "@/lib/format";
 import { AppShell } from "@/components/AppShell";
@@ -36,8 +36,9 @@ export default async function ProjectInfrastructurePage({
     redirect("/");
   }
 
-  const isSuperAdmin = session.role === "SUPER_ADMIN";
   const hasEditAccess = await canEditProject(session, project.id);
+  const hasVaultAccess = await canAccessProjectVault(session, project.id);
+  const isSuperAdmin = hasVaultAccess;
   const isMaskedReadOnly = session.role === "COLLABORATOR" && !hasEditAccess;
 
   const allMasterCandidates = isSuperAdmin

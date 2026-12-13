@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { canAccessProjectVault, getSession } from "@/lib/auth";
 import { encryptSecret } from "@/lib/crypto";
 import { logAudit } from "@/lib/audit";
 
 export async function POST(req: Request) {
   const session = await getSession();
-  if (!session || session.role !== "SUPER_ADMIN") {
+  if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const body = await req.json();
+  if (!(await canAccessProjectVault(session, body.projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   if (body.id) {
     const existing = await prisma.environment.findUnique({ where: { id: body.id } });

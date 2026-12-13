@@ -15,12 +15,30 @@ export default async function ProjectBoardPage({
   if (!session) redirect("/login");
 
   const { id } = await params;
-  const project = await prisma.project.findUnique({
-    where: { id },
-    include: {
-      tasks: { orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }] },
-    },
-  });
+  const [project, admins] = await Promise.all([
+    prisma.project.findUnique({
+      where: { id },
+      include: {
+        tasks: { orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }] },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarInitials: true,
+                role: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.user.findMany({
+      where: { role: "SUPER_ADMIN" },
+      select: { id: true, name: true, avatarInitials: true, role: true },
+    }),
+  ]);
 
   if (!project) notFound();
   if (session.role === "CLIENT" && project.clientId !== session.clientId) {
@@ -45,6 +63,18 @@ export default async function ProjectBoardPage({
   const hasEditAccess = await canEditProject(session, project.id);
   const isMaskedReadOnly = session.role === "COLLABORATOR" && !hasEditAccess;
 
+  const assigneeMap = new Map<
+    string,
+    { id: string; name: string; avatarInitials: string; role: string }
+  >();
+  for (const a of admins) {
+    assigneeMap.set(a.id, a);
+  }
+  for (const m of project.members) {
+    assigneeMap.set(m.user.id, m.user);
+  }
+  const assignees = Array.from(assigneeMap.values());
+
   return (
     <AppShell user={session}>
       <ProjectHeader
@@ -55,6 +85,7 @@ export default async function ProjectBoardPage({
       <KanbanBoardClient
         projectId={project.id}
         initialTasks={serializedTasks}
+        assignees={assignees}
         canEdit={hasEditAccess}
       />
     </AppShell>

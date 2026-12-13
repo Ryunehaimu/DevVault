@@ -14,6 +14,7 @@ export interface SessionUser {
   avatarInitials: string;
   clientId: string | null;
   twoFactorEnabled: boolean;
+  canAccessVault: boolean;
 }
 
 function getSessionSecret(): string {
@@ -70,9 +71,19 @@ export async function getSession(): Promise<SessionUser | null> {
       avatarInitials: true,
       clientId: true,
       twoFactorEnabled: true,
+      canAccessVault: true,
     },
   });
   return user;
+}
+
+export async function canAccessProjectVault(
+  session: SessionUser,
+  projectId: string
+): Promise<boolean> {
+  if (session.role === "SUPER_ADMIN") return true;
+  if (session.role !== "COLLABORATOR" || !session.canAccessVault) return false;
+  return canEditProject(session, projectId);
 }
 
 export async function canEditProject(

@@ -9,6 +9,7 @@ export interface ManagedUser {
   email: string;
   role: "SUPER_ADMIN" | "COLLABORATOR" | "CLIENT";
   avatarInitials: string;
+  canAccessVault?: boolean;
   clientId: string | null;
   client: { id: string; companyName: string } | null;
   projectIds?: string[];
@@ -46,6 +47,7 @@ export function UsersManager({
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<ManagedUser["role"]>("COLLABORATOR");
   const [clientId, setClientId] = useState(clients[0]?.id || "");
+  const [canAccessVault, setCanAccessVault] = useState(false);
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -57,6 +59,7 @@ export function UsersManager({
     setPassword("");
     setRole("COLLABORATOR");
     setClientId(clients[0]?.id || "");
+    setCanAccessVault(false);
     setSelectedProjectIds([]);
     setError("");
     setModalOpen(true);
@@ -69,6 +72,7 @@ export function UsersManager({
     setPassword("");
     setRole(u.role);
     setClientId(u.clientId || clients[0]?.id || "");
+    setCanAccessVault(Boolean(u.canAccessVault));
     const existingIds =
       u.projectIds || u.projectMembers?.map((m) => m.projectId) || [];
     setSelectedProjectIds(existingIds);
@@ -93,6 +97,7 @@ export function UsersManager({
         name,
         email,
         role,
+        canAccessVault: role === "COLLABORATOR" ? canAccessVault : role === "SUPER_ADMIN",
         clientId: role === "CLIENT" ? clientId : null,
         projectIds: role === "COLLABORATOR" ? selectedProjectIds : [],
       };
@@ -205,17 +210,27 @@ export function UsersManager({
                     </span>
                   </td>
                   <td className="px-5 py-4 text-xs text-on-surface-variant">
-                    {u.role === "CLIENT"
-                      ? u.client?.companyName || "Unassigned"
-                      : u.role === "COLLABORATOR"
-                      ? `${
-                          (
+                    {u.role === "CLIENT" ? (
+                      u.client?.companyName || "Unassigned"
+                    ) : u.role === "COLLABORATOR" ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>
+                          {(
                             u.projectIds ||
                             u.projectMembers?.map((m) => m.projectId) ||
                             []
-                          ).length
-                        } Granted Projects (others Read-Only)`
-                      : "All Agency Projects"}
+                          ).length}{" "}
+                          Projects
+                        </span>
+                        {u.canAccessVault && (
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-sm bg-amber-container text-on-amber-container border border-amber-accent/30">
+                            Vault Access
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      "All Agency Projects & Vault"
+                    )}
                   </td>
                   <td className="px-5 py-4 text-right">
                     <div className="inline-flex items-center gap-1.5">
@@ -346,7 +361,17 @@ export function UsersManager({
                 </div>
               )}
               {role === "COLLABORATOR" && (
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2">
+                  <label className="flex items-center gap-2 p-2.5 rounded bg-surface-container-lowest border border-outline-variant text-xs text-on-surface cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={canAccessVault}
+                      onChange={(e) => setCanAccessVault(e.target.checked)}
+                    />
+                    <span>
+                      Grant Encrypted Technical Vault Access (.env &amp; Secrets on granted projects)
+                    </span>
+                  </label>
                   <label className="text-xs text-on-surface-variant">
                     Granted Projects (unselected projects are Read-Only &amp; Masked)
                   </label>
