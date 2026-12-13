@@ -27,6 +27,9 @@ export default async function ProjectInfrastructurePage({
     where: { id },
     include: {
       infrastructures: { orderBy: { type: "asc" } },
+      projectInfras: {
+        include: { infrastructure: true },
+      },
       environments: { take: 1 },
     },
   });
@@ -41,6 +44,15 @@ export default async function ProjectInfrastructurePage({
   const isSuperAdmin = hasVaultAccess;
   const isMaskedReadOnly = session.role === "COLLABORATOR" && !hasEditAccess;
 
+  const linkedInfraMap = new Map<string, (typeof project.infrastructures)[number]>();
+  for (const inf of project.infrastructures) {
+    linkedInfraMap.set(inf.id, inf);
+  }
+  for (const pi of project.projectInfras) {
+    linkedInfraMap.set(pi.infrastructure.id, pi.infrastructure);
+  }
+  const combinedInfras = Array.from(linkedInfraMap.values());
+
   const allMasterCandidates = isSuperAdmin
     ? await prisma.infrastructure.findMany({
         select: {
@@ -50,13 +62,14 @@ export default async function ProjectInfrastructurePage({
           provider: true,
           nameOrIp: true,
           project: { select: { name: true } },
+          projects: { include: { project: { select: { name: true } } } },
         },
         orderBy: { nameOrIp: "asc" },
       })
     : [];
-  const masterNodes = allMasterCandidates.filter((m) => m.projectId !== id);
+  const masterNodes = allMasterCandidates.filter((m) => !linkedInfraMap.has(m.id));
 
-  const infras: InfraItem[] = project.infrastructures.map((inf) => ({
+  const infras: InfraItem[] = combinedInfras.map((inf) => ({
     id: inf.id,
     type: inf.type,
     provider: isMaskedReadOnly ? "••••••••" : inf.provider,
@@ -131,13 +144,19 @@ export default async function ProjectInfrastructurePage({
       <InfraVaultClient
         projectId={project.id}
         infrastructures={infras}
-        masterNodes={masterNodes.map((m) => ({
-          id: m.id,
-          type: m.type,
-          provider: m.provider,
-          nameOrIp: m.nameOrIp,
-          currentProjectName: m.project?.name || null,
-        }))}
+        masterNodes={masterNodes.map((m) => {
+          const names = new Set<string>();
+          if (m.project?.name) names.add(m.project.name);
+          for (const pi of m.projects) names.add(pi.project.name);
+          return {
+            id: m.id,
+            type: m.type,
+            provider: m.provider,
+            nameOrIp: m.nameOrIp,
+            currentProjectName:
+              names.size > 0 ? Array.from(names).join(", ") : null,
+          };
+        })}
         environment={envMasked}
         isSuperAdmin={isSuperAdmin}
       />

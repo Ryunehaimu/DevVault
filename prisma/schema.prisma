@@ -127,6 +127,7 @@ model Project {
   deadline         DateTime?
   handoverDate     DateTime?
   infrastructures  Infrastructure[]
+  projectInfras    ProjectInfrastructure[]
   environments     Environment[]
   documents        Document[]
   invoices         Invoice[]
@@ -137,9 +138,10 @@ model Project {
 }
 
 model Infrastructure {
-  id              String        @id @default(cuid())
+  id              String                  @id @default(cuid())
   projectId       String?
-  project         Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project         Project?                @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  projects        ProjectInfrastructure[]
   type            InfraType
   provider        String
   nameOrIp        String
@@ -255,4 +257,15 @@ model ProjectMember {
   createdAt DateTime @default(now())
 
   @@unique([projectId, userId])
+}
+
+model ProjectInfrastructure {
+  id               String         @id @default(cuid())
+  projectId        String
+  project          Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  infrastructureId String
+  infrastructure   Infrastructure @relation(fields: [infrastructureId], references: [id], onDelete: Cascade)
+  createdAt        DateTime       @default(now())
+
+  @@unique([projectId, infrastructureId])
 }

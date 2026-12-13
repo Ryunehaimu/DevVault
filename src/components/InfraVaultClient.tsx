@@ -279,7 +279,7 @@ export function InfraVaultClient({
       const res = await fetch(`/api/infrastructures/${selectedMasterId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId }),
+        body: JSON.stringify({ attachProjectId: projectId }),
       });
       if (res.ok) {
         setAddInfraOpen(false);
@@ -311,11 +311,13 @@ export function InfraVaultClient({
   }
 
   async function handleDeleteInfra(inf: InfraItem) {
-    if (!window.confirm(`Delete infrastructure node "${inf.nameOrIp}"?`)) {
+    if (!window.confirm(`Unlink "${inf.nameOrIp}" from this project?`)) {
       return;
     }
     const res = await fetch(`/api/infrastructures/${inf.id}`, {
-      method: "DELETE",
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ detachProjectId: projectId }),
     });
     if (res.ok) {
       router.refresh();

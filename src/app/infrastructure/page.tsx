@@ -18,9 +18,19 @@ export default async function InfrastructureGlobalPage() {
     prisma.infrastructure.findMany({
       where:
         session.role === "CLIENT" && session.clientId
-          ? { project: { clientId: session.clientId } }
+          ? {
+              OR: [
+                { project: { clientId: session.clientId } },
+                { projects: { some: { project: { clientId: session.clientId } } } },
+              ],
+            }
           : {},
-      include: { project: { select: { id: true, name: true } } },
+      include: {
+        project: { select: { id: true, name: true } },
+        projects: {
+          include: { project: { select: { id: true, name: true } } },
+        },
+      },
       orderBy: { expiredAt: "asc" },
     }),
     isSuperAdmin
@@ -31,21 +41,32 @@ export default async function InfrastructureGlobalPage() {
       : Promise.resolve([]),
   ]);
 
-  const serialized: MasterInfraItem[] = infrastructures.map((inf) => ({
-    id: inf.id,
-    projectId: inf.projectId,
-    projectName: inf.project?.name || null,
-    type: inf.type,
-    provider: inf.provider,
-    nameOrIp: inf.nameOrIp,
-    specs: inf.specs,
-    ownership: inf.ownership,
-    autoRenew: inf.autoRenew,
-    expiredAt: inf.expiredAt.toISOString(),
-    panelUrl: isSuperAdmin ? inf.panelUrl : null,
-    username: isSuperAdmin ? inf.username : null,
-    daysLeft: daysUntil(inf.expiredAt),
-  }));
+  const serialized: MasterInfraItem[] = infrastructures.map((inf) => {
+    const linkedMap = new Map<string, string>();
+    if (inf.project) linkedMap.set(inf.project.id, inf.project.name);
+    for (const pi of inf.projects) {
+      linkedMap.set(pi.project.id, pi.project.name);
+    }
+    const linkedProjects = Array.from(linkedMap.entries()).map(([id, name]) => ({
+      id,
+      name,
+    }));
+
+    return {
+      id: inf.id,
+      linkedProjects,
+      type: inf.type,
+      provider: inf.provider,
+      nameOrIp: inf.nameOrIp,
+      specs: inf.specs,
+      ownership: inf.ownership,
+      autoRenew: inf.autoRenew,
+      expiredAt: inf.expiredAt.toISOString(),
+      panelUrl: isSuperAdmin ? inf.panelUrl : null,
+      username: isSuperAdmin ? inf.username : null,
+      daysLeft: daysUntil(inf.expiredAt),
+    };
+  });
 
   return (
     <AppShell user={session}>

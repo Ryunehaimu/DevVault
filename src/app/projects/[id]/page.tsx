@@ -26,6 +26,7 @@ export default async function ProjectOverviewPage({
       client: true,
       tasks: true,
       infrastructures: true,
+      projectInfras: true,
       documents: true,
       invoices: true,
     },
@@ -290,7 +291,11 @@ export default async function ProjectOverviewPage({
               >
                 <span className="text-on-surface-variant">Domains &amp; Servers</span>
                 <span className="font-mono text-xs text-on-surface">
-                  {project.infrastructures.length} Nodes
+                  {new Set([
+                    ...project.infrastructures.map((i) => i.id),
+                    ...project.projectInfras.map((pi) => pi.infrastructureId),
+                  ]).size}{" "}
+                  Nodes
                 </span>
               </Link>
               <Link

@@ -9,9 +9,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const body = await req.json();
+
+  const projectIds: string[] = Array.isArray(body.projectIds)
+    ? body.projectIds.filter(Boolean)
+    : body.projectId
+    ? [body.projectId]
+    : [];
+
   const infra = await prisma.infrastructure.create({
     data: {
-      projectId: body.projectId || null,
+      projectId: projectIds[0] || null,
       type: body.type,
       provider: body.provider,
       nameOrIp: body.nameOrIp,
@@ -23,6 +30,13 @@ export async function POST(req: Request) {
       panelUrl: body.panelUrl || null,
       username: body.username || null,
       encryptedSecret: body.secret ? encryptSecret(body.secret) : null,
+      ...(projectIds.length > 0
+        ? {
+            projects: {
+              create: projectIds.map((pid) => ({ projectId: pid })),
+            },
+          }
+        : {}),
     },
   });
   return NextResponse.json(infra, { status: 201 });

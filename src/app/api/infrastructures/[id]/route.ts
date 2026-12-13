@@ -14,8 +14,44 @@ export async function PATCH(
   const { id } = await context.params;
   const body = await req.json();
 
+  if (body.attachProjectId) {
+    await prisma.projectInfrastructure.upsert({
+      where: {
+        projectId_infrastructureId: {
+          projectId: body.attachProjectId,
+          infrastructureId: id,
+        },
+      },
+      create: {
+        projectId: body.attachProjectId,
+        infrastructureId: id,
+      },
+      update: {},
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.detachProjectId) {
+    await prisma.projectInfrastructure.deleteMany({
+      where: {
+        projectId: body.detachProjectId,
+        infrastructureId: id,
+      },
+    });
+    const current = await prisma.infrastructure.findUnique({
+      where: { id },
+      select: { projectId: true },
+    });
+    if (current?.projectId === body.detachProjectId) {
+      await prisma.infrastructure.update({
+        where: { id },
+        data: { projectId: null },
+      });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
   const data: Record<string, unknown> = {};
-  if (body.projectId !== undefined) data.projectId = body.projectId || null;
   if (body.type !== undefined) data.type = body.type;
   if (body.provider !== undefined) data.provider = body.provider;
   if (body.nameOrIp !== undefined) data.nameOrIp = body.nameOrIp;
@@ -26,6 +62,23 @@ export async function PATCH(
   if (body.panelUrl !== undefined) data.panelUrl = body.panelUrl;
   if (body.username !== undefined) data.username = body.username;
   if (body.secret) data.encryptedSecret = encryptSecret(body.secret);
+
+  if (Array.isArray(body.projectIds)) {
+    const pids: string[] = body.projectIds.filter(Boolean);
+    data.projectId = pids[0] || null;
+    await prisma.projectInfrastructure.deleteMany({
+      where: { infrastructureId: id },
+    });
+    if (pids.length > 0) {
+      await prisma.projectInfrastructure.createMany({
+        data: pids.map((pid) => ({
+          projectId: pid,
+          infrastructureId: id,
+        })),
+        skipDuplicates: true,
+      });
+    }
+  }
 
   const updated = await prisma.infrastructure.update({
     where: { id },

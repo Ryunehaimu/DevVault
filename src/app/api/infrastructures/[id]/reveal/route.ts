@@ -14,14 +14,27 @@ export async function POST(
   }
   const { id } = await context.params;
   const body = await req.json().catch(() => ({}));
-  const infra = await prisma.infrastructure.findUnique({ where: { id } });
+  const infra = await prisma.infrastructure.findUnique({
+    where: { id },
+    include: { projects: { select: { projectId: true } } },
+  });
   if (!infra) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  if (
-    session.role !== "SUPER_ADMIN" &&
-    (!infra.projectId || !(await canAccessProjectVault(session, infra.projectId)))
-  ) {
+  const linkedProjectIds = [
+    ...(infra.projectId ? [infra.projectId] : []),
+    ...infra.projects.map((p) => p.projectId),
+  ];
+  let allowed = session.role === "SUPER_ADMIN";
+  if (!allowed) {
+    for (const pid of linkedProjectIds) {
+      if (await canAccessProjectVault(session, pid)) {
+        allowed = true;
+        break;
+      }
+    }
+  }
+  if (!allowed) {
     return NextResponse.json(
       { error: "Vault access required to reveal infrastructure secrets" },
       { status: 403 }

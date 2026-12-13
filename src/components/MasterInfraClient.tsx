@@ -7,8 +7,7 @@ import { RenewInfraButton } from "./RenewInfraButton";
 
 export interface MasterInfraItem {
   id: string;
-  projectId: string | null;
-  projectName: string | null;
+  linkedProjects: Array<{ id: string; name: string }>;
   type: "DOMAIN" | "HOSTING";
   provider: string;
   nameOrIp: string;
@@ -35,7 +34,7 @@ export function MasterInfraClient({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
-    projectId: "",
+    projectIds: [] as string[],
     type: "DOMAIN",
     provider: "Cloudflare",
     nameOrIp: "",
@@ -51,7 +50,7 @@ export function MasterInfraClient({
   function openCreate() {
     setEditingId(null);
     setForm({
-      projectId: "",
+      projectIds: [],
       type: "DOMAIN",
       provider: "Cloudflare",
       nameOrIp: "",
@@ -69,7 +68,7 @@ export function MasterInfraClient({
   function openEdit(inf: MasterInfraItem) {
     setEditingId(inf.id);
     setForm({
-      projectId: inf.projectId || "",
+      projectIds: inf.linkedProjects.map((p) => p.id),
       type: inf.type,
       provider: inf.provider,
       nameOrIp: inf.nameOrIp,
@@ -84,6 +83,15 @@ export function MasterInfraClient({
     setModalOpen(true);
   }
 
+  function toggleProjectLink(pid: string) {
+    setForm((prev) => ({
+      ...prev,
+      projectIds: prev.projectIds.includes(pid)
+        ? prev.projectIds.filter((id) => id !== pid)
+        : [...prev.projectIds, pid],
+    }));
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -95,10 +103,7 @@ export function MasterInfraClient({
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          projectId: form.projectId || null,
-        }),
+        body: JSON.stringify(form),
       });
       if (res.ok) {
         setModalOpen(false);
@@ -206,13 +211,18 @@ export function MasterInfraClient({
                     )}
                   </td>
                   <td className="px-5 py-4 text-sm">
-                    {inf.projectId && inf.projectName ? (
-                      <Link
-                        href={`/projects/${inf.projectId}/infrastructure`}
-                        className="text-on-primary-container hover:underline"
-                      >
-                        {inf.projectName}
-                      </Link>
+                    {inf.linkedProjects.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {inf.linkedProjects.map((p) => (
+                          <Link
+                            key={p.id}
+                            href={`/projects/${p.id}/infrastructure`}
+                            className="text-xs px-2 py-0.5 rounded-sm bg-primary-container text-on-primary-container hover:underline"
+                          >
+                            {p.name}
+                          </Link>
+                        ))}
+                      </div>
                     ) : (
                       <span className="text-xs text-on-surface-variant italic">
                         Unassigned (Master)
@@ -316,20 +326,31 @@ export function MasterInfraClient({
                 </select>
               </div>
 
-              <select
-                value={form.projectId}
-                onChange={(e) =>
-                  setForm({ ...form, projectId: e.target.value })
-                }
-                className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
-              >
-                <option value="">-- Unassigned (Master Inventory) --</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs text-on-surface-variant">
+                  Assign to Projects (1 node can be shared by multiple projects)
+                </label>
+                <div className="max-h-32 overflow-y-auto p-2.5 rounded bg-surface-container-lowest border border-outline-variant flex flex-col gap-1.5">
+                  {projects.map((p) => (
+                    <label
+                      key={p.id}
+                      className="flex items-center gap-2 text-xs text-on-surface cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.projectIds.includes(p.id)}
+                        onChange={() => toggleProjectLink(p.id)}
+                      />
+                      <span>{p.name}</span>
+                    </label>
+                  ))}
+                  {projects.length === 0 && (
+                    <span className="text-xs text-on-surface-variant">
+                      No projects yet.
+                    </span>
+                  )}
+                </div>
+              </div>
 
               <input
                 required
