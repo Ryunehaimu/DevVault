@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  COLLABORATOR
+  CLIENT
+}
+
+enum ProjectCategory {
+  COMPANY_PROFILE
+  CUSTOM_WEB_APP
+  MOBILE_APP
+  E_COMMERCE
+  LANDING_PAGE
+}
+
+enum ProjectStatus {
+  LEAD
+  ON_PROGRESS
+  MAINTENANCE
+  COMPLETED
+  ON_HOLD
+}
+
+enum InfraType {
+  DOMAIN
+  HOSTING
+}
+
+enum OwnershipType {
+  AGENCY
+  CLIENT
+}
+
+enum EnvType {
+  PRODUCTION
+  STAGING
+}
+
+enum DocCategory {
+  ARCHITECTURE
+  DEPLOYMENT
+  USER_MANUAL
+  CHANGELOG
+  LEGAL
+  SLA
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  OVERDUE
+}
+
+enum TaskStatus {
+  BACKLOG
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  BUG
+}
+
+model User {
+  id               String     @id @default(cuid())
+  name             String
+  email            String     @unique
+  passwordHash     String
+  role             UserRole   @default(SUPER_ADMIN)
+  avatarInitials   String     @default("AR")
+  twoFactorEnabled Boolean    @default(false)
+  twoFactorSecret  String?
+  clientId         String?
+  client           Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  auditLogs        AuditLog[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+}
+
+model Client {
+  id             String    @id @default(cuid())
+  name           String
+  companyName    String
+  picName        String
+  whatsapp       String
+  email          String
+  billingAddress String    @db.Text
+  notes          String?   @db.Text
+  projects       Project[]
+  users          User[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Project {
+  id               String           @id @default(cuid())
+  clientId         String
+  client           Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name             String
+  slug             String           @unique
+  description      String           @db.Text
+  category         ProjectCategory  @default(CUSTOM_WEB_APP)
+  status           ProjectStatus    @default(ON_PROGRESS)
+  techStackJson    Json
+  techVersionsJson Json?
+  repoUrl          String?
+  prodUrl          String?
+  stagingUrl       String?
+  figmaUrl         String?
+  startDate        DateTime?
+  deadline         DateTime?
+  handoverDate     DateTime?
+  infrastructures  Infrastructure[]
+  environments     Environment[]
+  documents        Document[]
+  invoices         Invoice[]
+  tasks            Task[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model Infrastructure {
+  id              String        @id @default(cuid())
+  projectId       String?
+  project         Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  type            InfraType
+  provider        String
+  nameOrIp        String
+  specs           String?
+  ownership       OwnershipType @default(AGENCY)
+  autoRenew       Boolean       @default(false)
+  registeredAt    DateTime
+  expiredAt       DateTime
+  panelUrl        String?
+  username        String?
+  encryptedSecret String?       @db.Text
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Environment {
+  id                    String   @id @default(cuid())
+  projectId             String
+  project               Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  envType               EnvType  @default(PRODUCTION)
+  encryptedEnvContent   String   @db.LongText
+  dbHost                String?
+  dbPort                String?
+  dbName                String?
+  dbUser                String?
+  dbAdminUrl            String?
+  encryptedDbPass       String?  @db.Text
+  adminAppEmail         String?
+  encryptedAdminAppPass String?  @db.Text
+  encryptedThirdParty   String?  @db.LongText
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model Document {
+  id              String      @id @default(cuid())
+  projectId       String
+  project         Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category        DocCategory
+  title           String
+  contentMarkdown String      @db.LongText
+  filePath        String?
+  isClientVisible Boolean     @default(false)
+  metaJson        Json?
+  updatedBy       String      @default("Arif Rahman")
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  projectId     String
+  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  invoiceNumber String        @unique
+  termLabel     String
+  amount        Float
+  status        InvoiceStatus @default(UNPAID)
+  dueDate       DateTime
+  paidAt        DateTime?
+  proofFilePath String?
+  notes         String?       @db.Text
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Task {
+  id               String       @id @default(cuid())
+  projectId        String
+  project          Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title            String
+  description      String?      @db.Text
+  status           TaskStatus   @default(BACKLOG)
+  priority         TaskPriority @default(MEDIUM)
+  tag              String       @default("Frontend")
+  dueDate          DateTime?
+  assigneeInitials String       @default("AR")
+  checklistJson    Json?
+  orderIndex       Int          @default(0)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName    String
+  action      String
+  targetType  String
+  targetId    String
+  targetLabel String
+  createdAt   DateTime @default(now())
+}

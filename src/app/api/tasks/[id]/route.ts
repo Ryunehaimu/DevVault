@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session || session.role === "CLIENT") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const { id } = await context.params;
+  const body = await req.json();
+  const task = await prisma.task.update({
+    where: { id },
+    data: {
+      title: body.title,
+      description: body.description,
+      status: body.status,
+      priority: body.priority,
+      tag: body.tag,
+      dueDate: body.dueDate ? new Date(body.dueDate) : undefined,
+      assigneeInitials: body.assigneeInitials,
+      checklistJson: body.checklistJson,
+      orderIndex: body.orderIndex,
+    },
+  });
+  return NextResponse.json(task);
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session || session.role === "CLIENT") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const { id } = await context.params;
+  await prisma.task.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
+}
