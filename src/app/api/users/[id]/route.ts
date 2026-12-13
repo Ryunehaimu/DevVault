@@ -38,6 +38,19 @@ export async function PATCH(
     data.passwordHash = await bcrypt.hash(String(body.password), 10);
   }
 
+  if (Array.isArray(body.projectIds)) {
+    await prisma.projectMember.deleteMany({ where: { userId: id } });
+    if (body.role === "COLLABORATOR" && body.projectIds.length > 0) {
+      await prisma.projectMember.createMany({
+        data: body.projectIds.map((pid: string) => ({
+          userId: id,
+          projectId: pid,
+        })),
+        skipDuplicates: true,
+      });
+    }
+  }
+
   const updated = await prisma.user.update({
     where: { id },
     data,
@@ -50,6 +63,7 @@ export async function PATCH(
       twoFactorEnabled: true,
       clientId: true,
       client: { select: { id: true, companyName: true } },
+      projectMembers: { select: { projectId: true } },
       createdAt: true,
     },
   });

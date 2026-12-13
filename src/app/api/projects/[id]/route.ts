@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { canEditProject, getSession } from "@/lib/auth";
 
 export async function PATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
-  if (!session || session.role === "CLIENT") {
+  const { id } = await context.params;
+  if (!session || !(await canEditProject(session, id))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const { id } = await context.params;
   const body = await req.json();
 
   const project = await prisma.project.update({

@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { canEditProject, getSession } from "@/lib/auth";
 
 export async function POST(req: Request) {
   const session = await getSession();
-  if (!session || session.role === "CLIENT") {
+  if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const body = await req.json();
+  if (!(await canEditProject(session, body.projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const task = await prisma.task.create({
     data: {
       projectId: body.projectId,

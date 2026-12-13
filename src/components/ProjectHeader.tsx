@@ -47,6 +47,7 @@ const STATUS_BADGE: Record<
 export function ProjectHeader({
   project,
   userRole,
+  readOnlyBadge = false,
 }: {
   project: {
     id: string;
@@ -56,6 +57,7 @@ export function ProjectHeader({
     repoUrl: string | null;
   };
   userRole: "SUPER_ADMIN" | "COLLABORATOR" | "CLIENT";
+  readOnlyBadge?: boolean;
 }) {
   const pathname = usePathname();
   const badge = STATUS_BADGE[project.status] || STATUS_BADGE.ON_PROGRESS;
@@ -118,6 +120,17 @@ export function ProjectHeader({
             <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
             <span>{badge.label}</span>
           </span>
+          {readOnlyBadge && (
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-amber-accent/30 bg-amber-container text-on-amber-container text-[11px] font-medium">
+              <span
+                className="material-symbols-outlined"
+                style={{ fontSize: "13px" }}
+              >
+                visibility
+              </span>
+              <span>Read-Only (Masked)</span>
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

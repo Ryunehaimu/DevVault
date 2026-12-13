@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { canEditProject, getSession } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { daysUntil } from "@/lib/format";
 import { AppShell } from "@/components/AppShell";
@@ -37,6 +37,8 @@ export default async function ProjectInfrastructurePage({
   }
 
   const isSuperAdmin = session.role === "SUPER_ADMIN";
+  const hasEditAccess = await canEditProject(session, project.id);
+  const isMaskedReadOnly = session.role === "COLLABORATOR" && !hasEditAccess;
 
   const allMasterCandidates = isSuperAdmin
     ? await prisma.infrastructure.findMany({
@@ -56,9 +58,9 @@ export default async function ProjectInfrastructurePage({
   const infras: InfraItem[] = project.infrastructures.map((inf) => ({
     id: inf.id,
     type: inf.type,
-    provider: inf.provider,
-    nameOrIp: inf.nameOrIp,
-    specs: inf.specs,
+    provider: isMaskedReadOnly ? "••••••••" : inf.provider,
+    nameOrIp: isMaskedReadOnly ? "••••••••••••" : inf.nameOrIp,
+    specs: isMaskedReadOnly ? "Masked (Read-Only)" : inf.specs,
     ownership: inf.ownership,
     autoRenew: inf.autoRenew,
     registeredAt: inf.registeredAt.toISOString(),
@@ -120,7 +122,11 @@ export default async function ProjectInfrastructurePage({
 
   return (
     <AppShell user={session}>
-      <ProjectHeader project={project} userRole={session.role} />
+      <ProjectHeader
+        project={project}
+        userRole={session.role}
+        readOnlyBadge={isMaskedReadOnly}
+      />
       <InfraVaultClient
         projectId={project.id}
         infrastructures={infras}

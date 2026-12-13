@@ -11,6 +11,8 @@ export interface ManagedUser {
   avatarInitials: string;
   clientId: string | null;
   client: { id: string; companyName: string } | null;
+  projectIds?: string[];
+  projectMembers?: Array<{ projectId: string }>;
   createdAt: string;
 }
 
@@ -19,13 +21,20 @@ export interface ClientRef {
   companyName: string;
 }
 
+export interface ProjectRef {
+  id: string;
+  name: string;
+}
+
 export function UsersManager({
   initialUsers,
   clients,
+  projects = [],
   currentUserId,
 }: {
   initialUsers: ManagedUser[];
   clients: ClientRef[];
+  projects?: ProjectRef[];
   currentUserId: string;
 }) {
   const router = useRouter();
@@ -37,6 +46,7 @@ export function UsersManager({
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<ManagedUser["role"]>("COLLABORATOR");
   const [clientId, setClientId] = useState(clients[0]?.id || "");
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -47,6 +57,7 @@ export function UsersManager({
     setPassword("");
     setRole("COLLABORATOR");
     setClientId(clients[0]?.id || "");
+    setSelectedProjectIds([]);
     setError("");
     setModalOpen(true);
   }
@@ -58,8 +69,17 @@ export function UsersManager({
     setPassword("");
     setRole(u.role);
     setClientId(u.clientId || clients[0]?.id || "");
+    const existingIds =
+      u.projectIds || u.projectMembers?.map((m) => m.projectId) || [];
+    setSelectedProjectIds(existingIds);
     setError("");
     setModalOpen(true);
+  }
+
+  function toggleProjectAccess(pid: string) {
+    setSelectedProjectIds((prev) =>
+      prev.includes(pid) ? prev.filter((id) => id !== pid) : [...prev, pid]
+    );
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -74,6 +94,7 @@ export function UsersManager({
         email,
         role,
         clientId: role === "CLIENT" ? clientId : null,
+        projectIds: role === "COLLABORATOR" ? selectedProjectIds : [],
       };
       if (password) payload.password = password;
 
@@ -186,6 +207,14 @@ export function UsersManager({
                   <td className="px-5 py-4 text-xs text-on-surface-variant">
                     {u.role === "CLIENT"
                       ? u.client?.companyName || "Unassigned"
+                      : u.role === "COLLABORATOR"
+                      ? `${
+                          (
+                            u.projectIds ||
+                            u.projectMembers?.map((m) => m.projectId) ||
+                            []
+                          ).length
+                        } Granted Projects (others Read-Only)`
                       : "All Agency Projects"}
                   </td>
                   <td className="px-5 py-4 text-right">
@@ -314,6 +343,33 @@ export function UsersManager({
                       </option>
                     ))}
                   </select>
+                </div>
+              )}
+              {role === "COLLABORATOR" && (
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs text-on-surface-variant">
+                    Granted Projects (unselected projects are Read-Only &amp; Masked)
+                  </label>
+                  <div className="max-h-36 overflow-y-auto p-2.5 rounded bg-surface-container-lowest border border-outline-variant flex flex-col gap-1.5">
+                    {projects.map((p) => (
+                      <label
+                        key={p.id}
+                        className="flex items-center gap-2 text-xs text-on-surface cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedProjectIds.includes(p.id)}
+                          onChange={() => toggleProjectAccess(p.id)}
+                        />
+                        <span>{p.name}</span>
+                      </label>
+                    ))}
+                    {projects.length === 0 && (
+                      <span className="text-xs text-on-surface-variant">
+                        No projects available yet.
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
               <div className="flex justify-end gap-2 pt-2">

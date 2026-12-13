@@ -1,16 +1,23 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { canEditProject, getSession } from "@/lib/auth";
 
 export async function PATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
-  if (!session || session.role === "CLIENT") {
+  if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { id } = await context.params;
+  const existing = await prisma.task.findUnique({
+    where: { id },
+    select: { projectId: true },
+  });
+  if (!existing || !(await canEditProject(session, existing.projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const body = await req.json();
   const task = await prisma.task.update({
     where: { id },
@@ -35,10 +42,17 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
-  if (!session || session.role === "CLIENT") {
+  if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { id } = await context.params;
+  const existing = await prisma.task.findUnique({
+    where: { id },
+    select: { projectId: true },
+  });
+  if (!existing || !(await canEditProject(session, existing.projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   await prisma.task.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

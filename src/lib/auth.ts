@@ -74,3 +74,21 @@ export async function getSession(): Promise<SessionUser | null> {
   });
   return user;
 }
+
+export async function canEditProject(
+  session: SessionUser,
+  projectId: string
+): Promise<boolean> {
+  if (session.role === "SUPER_ADMIN") return true;
+  if (session.role === "CLIENT") return false;
+  const member = await prisma.projectMember.findUnique({
+    where: {
+      projectId_userId: {
+        projectId,
+        userId: session.id,
+      },
+    },
+    select: { id: true },
+  });
+  return Boolean(member);
+}

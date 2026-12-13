@@ -14,6 +14,32 @@ interface ClientItem {
   _count: { projects: number };
 }
 
+function formatWhatsAppInput(raw: string): string {
+  let digits = raw.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0")) {
+    digits = "62" + digits.slice(1);
+  } else if (!digits.startsWith("62")) {
+    digits = "62" + digits;
+  }
+  const rest = digits.slice(2);
+  const p1 = rest.slice(0, 3);
+  const p2 = rest.slice(3, 7);
+  const p3 = rest.slice(7, 12);
+  const parts = [p1, p2, p3].filter(Boolean);
+  return "+62" + (parts.length ? " " + parts.join("-") : "");
+}
+
+function toWhatsAppUrl(phone: string): string {
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("0")) {
+    digits = "62" + digits.slice(1);
+  } else if (digits && !digits.startsWith("62")) {
+    digits = "62" + digits;
+  }
+  return `https://wa.me/${digits}`;
+}
+
 export function ClientsManager({
   initialClients,
   canEdit,
@@ -157,38 +183,58 @@ export function ClientsManager({
               )}
             </div>
 
-            {(canEdit || canDelete) && (
-              <div className="pt-3 border-t border-outline-variant flex items-center justify-end gap-2">
-                {canEdit && (
-                  <button
-                    type="button"
-                    onClick={() => openEdit(c)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-xs text-on-surface hover:border-electric-indigo"
+            {(canEdit || canDelete || c.whatsapp) && (
+              <div className="pt-3 border-t border-outline-variant flex items-center justify-between gap-2">
+                {c.whatsapp ? (
+                  <a
+                    href={toWhatsAppUrl(c.whatsapp)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-container/60 border border-emerald-accent/30 text-xs font-medium text-on-emerald-container hover:bg-emerald-container"
                   >
                     <span
                       className="material-symbols-outlined"
                       style={{ fontSize: "14px" }}
                     >
-                      edit
+                      chat
                     </span>
-                    <span>Edit</span>
-                  </button>
+                    <span>Chat WA</span>
+                  </a>
+                ) : (
+                  <span />
                 )}
-                {canDelete && (
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(c)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-container/60 border border-rose-accent/30 text-xs text-on-rose-container hover:bg-rose-container"
-                  >
-                    <span
-                      className="material-symbols-outlined"
-                      style={{ fontSize: "14px" }}
+                <div className="flex items-center gap-2">
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => openEdit(c)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-xs text-on-surface hover:border-electric-indigo"
                     >
-                      delete
-                    </span>
-                    <span>Delete</span>
-                  </button>
-                )}
+                      <span
+                        className="material-symbols-outlined"
+                        style={{ fontSize: "14px" }}
+                      >
+                        edit
+                      </span>
+                      <span>Edit</span>
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(c)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-container/60 border border-rose-accent/30 text-xs text-on-rose-container hover:bg-rose-container"
+                    >
+                      <span
+                        className="material-symbols-outlined"
+                        style={{ fontSize: "14px" }}
+                      >
+                        delete
+                      </span>
+                      <span>Delete</span>
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </article>
@@ -232,10 +278,12 @@ export function ClientsManager({
               />
               <input
                 required
-                placeholder="WhatsApp (+62...)"
+                type="tel"
+                inputMode="tel"
+                placeholder="+62 812-3456-7890"
                 value={whatsapp}
-                onChange={(e) => setWhatsapp(e.target.value)}
-                className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                onChange={(e) => setWhatsapp(formatWhatsAppInput(e.target.value))}
+                className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm font-mono text-on-surface"
               />
               <textarea
                 rows={2}

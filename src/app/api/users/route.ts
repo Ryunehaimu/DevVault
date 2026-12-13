@@ -19,6 +19,7 @@ export async function GET() {
       twoFactorEnabled: true,
       clientId: true,
       client: { select: { id: true, companyName: true } },
+      projectMembers: { select: { projectId: true } },
       createdAt: true,
     },
     orderBy: { createdAt: "asc" },
@@ -62,6 +63,11 @@ export async function POST(req: Request) {
 
   const passwordHash = await bcrypt.hash(password, 10);
 
+  const projectIds: string[] =
+    role === "COLLABORATOR" && Array.isArray(body.projectIds)
+      ? body.projectIds
+      : [];
+
   const user = await prisma.user.create({
     data: {
       name,
@@ -70,6 +76,13 @@ export async function POST(req: Request) {
       role,
       avatarInitials: initials,
       clientId: role === "CLIENT" && body.clientId ? body.clientId : null,
+      ...(projectIds.length > 0
+        ? {
+            projectMembers: {
+              create: projectIds.map((pid) => ({ projectId: pid })),
+            },
+          }
+        : {}),
     },
     select: {
       id: true,
@@ -80,6 +93,7 @@ export async function POST(req: Request) {
       twoFactorEnabled: true,
       clientId: true,
       client: { select: { id: true, companyName: true } },
+      projectMembers: { select: { projectId: true } },
       createdAt: true,
     },
   });

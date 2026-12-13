@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { canEditProject, getSession } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import { ProjectHeader } from "@/components/ProjectHeader";
 import { calcProjectProgress, formatDate } from "@/lib/format";
@@ -35,6 +35,8 @@ export default async function ProjectOverviewPage({
     redirect("/");
   }
 
+  const hasEditAccess = await canEditProject(session, project.id);
+  const isMaskedReadOnly = session.role === "COLLABORATOR" && !hasEditAccess;
   const projectCategories = await getMasterOptions("PROJECT_CATEGORY");
   const stack = Array.isArray(project.techStackJson)
     ? (project.techStackJson as string[])
@@ -47,7 +49,11 @@ export default async function ProjectOverviewPage({
 
   return (
     <AppShell user={session}>
-      <ProjectHeader project={project} userRole={session.role} />
+      <ProjectHeader
+        project={project}
+        userRole={session.role}
+        readOnlyBadge={isMaskedReadOnly}
+      />
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left 8 cols: Project Details & Links */}
@@ -77,7 +83,7 @@ export default async function ProjectOverviewPage({
                   value: c.value,
                   label: c.label,
                 }))}
-                canEdit={session.role !== "CLIENT"}
+                canEdit={hasEditAccess}
                 canDelete={session.role === "SUPER_ADMIN"}
               />
             </div>
@@ -219,18 +225,40 @@ export default async function ProjectOverviewPage({
                 {project.client.companyName}
               </span>
               <span className="text-on-surface-variant">
-                PIC: {project.client.picName}
+                PIC: {isMaskedReadOnly ? "••••••••" : project.client.picName}
               </span>
               <span className="font-mono text-xs text-on-surface-variant">
-                {project.client.email}
+                {isMaskedReadOnly ? "••••••@••••••" : project.client.email}
               </span>
-              <span className="font-mono text-xs text-on-emerald-container">
-                {project.client.whatsapp}
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs text-on-emerald-container">
+                  {isMaskedReadOnly ? "+62 •••-••••-••••" : project.client.whatsapp}
+                </span>
+                {!isMaskedReadOnly && project.client.whatsapp && (
+                  <a
+                    href={`https://wa.me/${project.client.whatsapp
+                      .replace(/\D/g, "")
+                      .replace(/^0/, "62")}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-container/60 border border-emerald-accent/30 text-[11px] font-medium text-on-emerald-container hover:bg-emerald-container"
+                  >
+                    <span
+                      className="material-symbols-outlined"
+                      style={{ fontSize: "13px" }}
+                    >
+                      chat
+                    </span>
+                    <span>Chat WA</span>
+                  </a>
+                )}
+              </div>
             </div>
             {project.client.billingAddress && (
               <p className="text-xs text-on-surface-variant pt-2 border-t border-outline-variant">
-                {project.client.billingAddress}
+                {isMaskedReadOnly
+                  ? "Billing address masked (Read-Only)"
+                  : project.client.billingAddress}
               </p>
             )}
           </article>

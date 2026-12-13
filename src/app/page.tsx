@@ -63,6 +63,8 @@ export default async function DashboardPage() {
 
   const unpaidInvoices = invoices.filter((inv) => inv.status !== "PAID");
   const unpaidTotal = unpaidInvoices.reduce((acc, inv) => acc + inv.amount, 0);
+  const paidInvoices = invoices.filter((inv) => inv.status === "PAID");
+  const paidTotal = paidInvoices.reduce((acc, inv) => acc + inv.amount, 0);
 
   return (
     <AppShell user={session}>
@@ -81,10 +83,10 @@ export default async function DashboardPage() {
         </span>
       </div>
 
-      {/* Top Row: 4 KPI Cards */}
+      {/* Top Row: 5 KPI Cards */}
       <section
         aria-label="Key metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-stretch"
       >
         <article className="h-full bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between gap-2">
@@ -150,6 +152,30 @@ export default async function DashboardPage() {
               {session.role === "COLLABORATOR"
                 ? "Billing hidden for collaborators"
                 : `Across ${unpaidInvoices.length} pending milestones`}
+            </p>
+          </div>
+        </article>
+
+        <article className="h-full bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col justify-between gap-2">
+          <header className="flex items-center justify-between gap-2">
+            <h2 className="text-[13px] font-medium text-on-surface-variant">
+              Total Pendapatan
+            </h2>
+            <span
+              className="material-symbols-outlined text-emerald-accent"
+              style={{ fontSize: "18px" }}
+            >
+              account_balance_wallet
+            </span>
+          </header>
+          <div>
+            <p className="font-headline text-2xl font-semibold text-on-emerald-container tabular-nums">
+              {session.role === "COLLABORATOR" ? "Restricted" : formatIDR(paidTotal)}
+            </p>
+            <p className="text-[13px] text-on-surface-variant mt-1">
+              {session.role === "COLLABORATOR"
+                ? "Revenue hidden for collaborators"
+                : `From ${paidInvoices.length} paid invoices`}
             </p>
           </div>
         </article>

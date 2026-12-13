@@ -9,7 +9,7 @@ export default async function UsersPage() {
   if (!session) redirect("/login");
   if (session.role !== "SUPER_ADMIN") redirect("/");
 
-  const [users, clients] = await Promise.all([
+  const [users, clients, projects] = await Promise.all([
     prisma.user.findMany({
       select: {
         id: true,
@@ -19,6 +19,7 @@ export default async function UsersPage() {
         avatarInitials: true,
         clientId: true,
         client: { select: { id: true, companyName: true } },
+        projectMembers: { select: { projectId: true } },
         createdAt: true,
       },
       orderBy: { createdAt: "asc" },
@@ -27,10 +28,15 @@ export default async function UsersPage() {
       select: { id: true, companyName: true },
       orderBy: { companyName: "asc" },
     }),
+    prisma.project.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   const serializedUsers: ManagedUser[] = users.map((u) => ({
     ...u,
+    projectIds: u.projectMembers.map((pm) => pm.projectId),
     createdAt: u.createdAt.toISOString(),
   }));
 
@@ -39,6 +45,7 @@ export default async function UsersPage() {
       <UsersManager
         initialUsers={serializedUsers}
         clients={clients}
+        projects={projects}
         currentUserId={session.id}
       />
     </AppShell>

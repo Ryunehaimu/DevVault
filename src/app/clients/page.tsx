@@ -8,7 +8,7 @@ import { ClientsManager } from "@/components/ClientsManager";
 export default async function ClientsPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.role === "CLIENT") redirect("/");
+  if (session.role !== "SUPER_ADMIN") redirect("/");
 
   const clients = await prisma.client.findMany({
     include: { _count: { select: { projects: true } } },

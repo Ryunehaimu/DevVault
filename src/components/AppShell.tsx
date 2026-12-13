@@ -57,7 +57,7 @@ export function AppShell({
       label: "Clients",
       icon: "group",
       active: pathname.startsWith("/clients"),
-      roles: ["SUPER_ADMIN", "COLLABORATOR"],
+      roles: ["SUPER_ADMIN"],
     },
     {
       href: "/infrastructure",
@@ -210,7 +210,7 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2">
-            {user.role !== "CLIENT" && (
+            {user.role === "SUPER_ADMIN" && (
               <button
                 type="button"
                 onClick={() => setNewProjectOpen(true)}

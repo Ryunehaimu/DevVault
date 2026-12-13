@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { canEditProject, getSession } from "@/lib/auth";
 import { getMasterOptions } from "@/lib/master-defaults";
 import { AppShell } from "@/components/AppShell";
 import { ProjectHeader } from "@/components/ProjectHeader";
@@ -53,9 +53,16 @@ export default async function ProjectDocsPage({
     updatedAt: d.updatedAt.toISOString(),
   }));
 
+  const hasEditAccess = await canEditProject(session, project.id);
+  const isMaskedReadOnly = session.role === "COLLABORATOR" && !hasEditAccess;
+
   return (
     <AppShell user={session}>
-      <ProjectHeader project={project} userRole={session.role} />
+      <ProjectHeader
+        project={project}
+        userRole={session.role}
+        readOnlyBadge={isMaskedReadOnly}
+      />
       <RepoBranchStatus projectId={project.id} repoUrl={project.repoUrl} />
       <DocsClient
         projectId={project.id}
@@ -65,7 +72,7 @@ export default async function ProjectDocsPage({
           value: c.value,
           label: c.label,
         }))}
-        canEdit={session.role !== "CLIENT"}
+        canEdit={hasEditAccess}
       />
     </AppShell>
   );

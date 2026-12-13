@@ -84,9 +84,10 @@ model User {
   twoFactorEnabled Boolean    @default(false)
   twoFactorSecret  String?
   clientId         String?
-  client           Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  client           Client?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
   auditLogs        AuditLog[]
-  createdAt        DateTime   @default(now())
+  projectMembers   ProjectMember[]
+  createdAt        DateTime        @default(now())
   updatedAt        DateTime   @updatedAt
 }
 
@@ -128,6 +129,7 @@ model Project {
   documents        Document[]
   invoices         Invoice[]
   tasks            Task[]
+  members          ProjectMember[]
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 }
@@ -240,4 +242,15 @@ model MasterOption {
   createdAt DateTime @default(now())
 
   @@unique([group, value])
+}
+
+model ProjectMember {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, userId])
 }

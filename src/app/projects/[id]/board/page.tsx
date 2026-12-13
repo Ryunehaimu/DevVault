@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { canEditProject, getSession } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import { ProjectHeader } from "@/components/ProjectHeader";
 import { KanbanBoardClient, type TaskItem } from "@/components/KanbanBoardClient";
@@ -42,13 +42,20 @@ export default async function ProjectBoardPage({
       : null,
   }));
 
+  const hasEditAccess = await canEditProject(session, project.id);
+  const isMaskedReadOnly = session.role === "COLLABORATOR" && !hasEditAccess;
+
   return (
     <AppShell user={session}>
-      <ProjectHeader project={project} userRole={session.role} />
+      <ProjectHeader
+        project={project}
+        userRole={session.role}
+        readOnlyBadge={isMaskedReadOnly}
+      />
       <KanbanBoardClient
         projectId={project.id}
         initialTasks={serializedTasks}
-        canEdit={session.role !== "CLIENT"}
+        canEdit={hasEditAccess}
       />
     </AppShell>
   );
