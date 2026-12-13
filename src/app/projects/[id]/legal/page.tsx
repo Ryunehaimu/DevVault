@@ -72,6 +72,7 @@ export default async function ProjectLegalPage({
         slaDoc={
           slaDoc
             ? {
+                id: slaDoc.id,
                 title: slaDoc.title,
                 contentMarkdown: slaDoc.contentMarkdown,
                 metaJson: slaDoc.metaJson as Record<string, string> | null,

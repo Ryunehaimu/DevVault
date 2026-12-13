@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { getMasterOptions } from "@/lib/master-defaults";
 import { AppShell } from "@/components/AppShell";
 import { ProjectHeader } from "@/components/ProjectHeader";
 import { DocsClient, type DocItem } from "@/components/DocsClient";
@@ -16,13 +17,14 @@ export default async function ProjectDocsPage({
   if (!session) redirect("/login");
 
   const { id } = await params;
+  const docCategories = await getMasterOptions("DOC_CATEGORY");
   const project = await prisma.project.findUnique({
     where: { id },
     include: {
       documents: {
         where: {
           category: {
-            in: ["ARCHITECTURE", "DEPLOYMENT", "USER_MANUAL", "CHANGELOG"],
+            notIn: ["LEGAL", "SLA"],
           },
           ...(session.role === "CLIENT" ? { isClientVisible: true } : {}),
         },
@@ -59,6 +61,10 @@ export default async function ProjectDocsPage({
         projectId={project.id}
         techStack={stack}
         initialDocs={serializedDocs}
+        categories={docCategories.map((c) => ({
+          value: c.value,
+          label: c.label,
+        }))}
         canEdit={session.role !== "CLIENT"}
       />
     </AppShell>

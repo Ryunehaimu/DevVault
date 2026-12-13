@@ -10,6 +10,7 @@ export interface TaskItem {
   status: "BACKLOG" | "IN_PROGRESS" | "REVIEW" | "DONE";
   priority: "LOW" | "MEDIUM" | "HIGH" | "BUG";
   tag: string;
+  sprint: string;
   dueDate: string | null;
   assigneeInitials: string;
   checklistJson: Array<{ id: string; text: string; done: boolean }> | null;
@@ -39,25 +40,43 @@ export function KanbanBoardClient({
   const [tasks, setTasks] = useState<TaskItem[]>(initialTasks);
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [sprintFilter, setSprintFilter] = useState("ALL");
+  const [collapsedSprints, setCollapsedSprints] = useState<
+    Record<string, boolean>
+  >({});
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
   const [newTitle, setNewTitle] = useState("");
   const [newPriority, setNewPriority] = useState<TaskItem["priority"]>("MEDIUM");
   const [newTag, setNewTag] = useState("Frontend");
+  const [newSprint, setNewSprint] = useState("Sprint 1");
   const [newDueDate, setNewDueDate] = useState("");
   const [newStatus, setNewStatus] = useState<TaskItem["status"]>("BACKLOG");
+
+  const uniqueSprints = Array.from(
+    new Set(tasks.map((t) => t.sprint || "Sprint 1"))
+  ).sort();
 
   const filtered = tasks.filter((t) => {
     const matchSearch = t.title.toLowerCase().includes(search.toLowerCase());
     const matchPriority =
       priorityFilter === "ALL" || t.priority === priorityFilter;
-    return matchSearch && matchPriority;
+    const matchSprint =
+      sprintFilter === "ALL" || (t.sprint || "Sprint 1") === sprintFilter;
+    return matchSearch && matchPriority && matchSprint;
   });
 
   const doneCount = tasks.filter((t) => t.status === "DONE").length;
   const progress =
     tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
+
+  function toggleSprintCollapse(sprintName: string) {
+    setCollapsedSprints((prev) => ({
+      ...prev,
+      [sprintName]: !prev[sprintName],
+    }));
+  }
 
   async function moveTask(taskId: string, newCol: TaskItem["status"]) {
     setTasks((prev) =>
@@ -76,6 +95,11 @@ export function KanbanBoardClient({
     setNewTitle("");
     setNewPriority("MEDIUM");
     setNewTag("Frontend");
+    setNewSprint(
+      sprintFilter !== "ALL"
+        ? sprintFilter
+        : uniqueSprints[uniqueSprints.length - 1] || "Sprint 1"
+    );
     setNewDueDate("");
     setNewStatus("BACKLOG");
     setModalOpen(true);
@@ -86,6 +110,7 @@ export function KanbanBoardClient({
     setNewTitle(t.title);
     setNewPriority(t.priority);
     setNewTag(t.tag);
+    setNewSprint(t.sprint || "Sprint 1");
     setNewDueDate(t.dueDate ? t.dueDate.slice(0, 10) : "");
     setNewStatus(t.status);
     setModalOpen(true);
@@ -102,6 +127,7 @@ export function KanbanBoardClient({
           title: newTitle,
           priority: newPriority,
           tag: newTag,
+          sprint: newSprint.trim() || "Sprint 1",
           status: newStatus,
           dueDate: newDueDate || undefined,
         }),
@@ -125,6 +151,7 @@ export function KanbanBoardClient({
         title: newTitle,
         priority: newPriority,
         tag: newTag,
+        sprint: newSprint.trim() || "Sprint 1",
         status: newStatus,
         dueDate: newDueDate || null,
       }),
@@ -145,6 +172,136 @@ export function KanbanBoardClient({
     router.refresh();
   }
 
+  const renderTaskCard = (task: TaskItem, colIdx: number) => {
+    const checklist = Array.isArray(task.checklistJson)
+      ? task.checklistJson
+      : [];
+    const doneSub = checklist.filter((c) => c.done).length;
+    const priorityColor =
+      task.priority === "HIGH" || task.priority === "BUG"
+        ? "text-on-rose-container"
+        : task.priority === "MEDIUM"
+        ? "text-on-amber-container"
+        : "text-on-surface-variant";
+
+    return (
+      <article
+        key={task.id}
+        className="bg-surface-container border border-outline-variant rounded p-4 flex flex-col gap-2.5 hover:border-electric-indigo transition-colors"
+      >
+        <div className="flex items-center justify-between gap-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-sm bg-primary-container text-on-primary-container">
+              {task.tag}
+            </span>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface-variant truncate">
+              {task.sprint || "Sprint 1"}
+            </span>
+          </div>
+          <span className={`text-[11px] font-medium shrink-0 ${priorityColor}`}>
+            {task.priority}
+          </span>
+        </div>
+
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-[14px] font-semibold text-on-surface">
+            {task.title}
+          </h3>
+          {canEdit && (
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                title="Edit task"
+                onClick={() => openEditTask(task)}
+                className="text-on-surface-variant hover:text-on-surface"
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: "14px" }}
+                >
+                  edit
+                </span>
+              </button>
+              <button
+                type="button"
+                title="Delete task"
+                onClick={() => handleDeleteTask(task.id)}
+                className="text-on-surface-variant hover:text-on-rose-container"
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: "14px" }}
+                >
+                  delete
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <footer className="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant">
+          <div className="flex items-center gap-2 text-on-surface-variant font-mono text-xs tabular-nums">
+            {checklist.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: "14px" }}
+                >
+                  checklist
+                </span>
+                {doneSub}/{checklist.length}
+              </span>
+            )}
+            {task.dueDate && (
+              <span>
+                {new Date(task.dueDate).toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "2-digit",
+                })}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1">
+            {canEdit && colIdx > 0 && (
+              <button
+                type="button"
+                title="Move Left"
+                onClick={() => moveTask(task.id, COLUMNS[colIdx - 1].key)}
+                className="w-6 h-6 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center"
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: "14px" }}
+                >
+                  chevron_left
+                </span>
+              </button>
+            )}
+            {canEdit && colIdx < COLUMNS.length - 1 && (
+              <button
+                type="button"
+                title="Move Right"
+                onClick={() => moveTask(task.id, COLUMNS[colIdx + 1].key)}
+                className="w-6 h-6 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center"
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: "14px" }}
+                >
+                  chevron_right
+                </span>
+              </button>
+            )}
+            <div className="w-6 h-6 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-[11px] font-medium">
+              {task.assigneeInitials}
+            </div>
+          </div>
+        </footer>
+      </article>
+    );
+  };
+
   return (
     <>
       {/* Sub-toolbar */}
@@ -162,7 +319,7 @@ export function KanbanBoardClient({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search tasks..."
-              className="h-9 pl-9 pr-3 w-56 rounded bg-surface-container-lowest border border-outline-variant text-on-surface placeholder:text-on-surface-variant text-[13px] focus:outline-none focus:border-electric-indigo"
+              className="h-9 pl-9 pr-3 w-48 rounded bg-surface-container-lowest border border-outline-variant text-on-surface placeholder:text-on-surface-variant text-[13px] focus:outline-none focus:border-electric-indigo"
             />
           </div>
           <select
@@ -175,6 +332,18 @@ export function KanbanBoardClient({
             <option value="BUG">Bug</option>
             <option value="MEDIUM">Medium Priority</option>
             <option value="LOW">Low Priority</option>
+          </select>
+          <select
+            value={sprintFilter}
+            onChange={(e) => setSprintFilter(e.target.value)}
+            className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-[13px] font-medium focus:outline-none focus:border-electric-indigo"
+          >
+            <option value="ALL">All Sprints</option>
+            {uniqueSprints.map((sp) => (
+              <option key={sp} value={sp}>
+                {sp}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -196,7 +365,10 @@ export function KanbanBoardClient({
               onClick={openCreateTask}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded bg-primary text-on-primary hover:bg-electric-indigo text-[13px] font-medium"
             >
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+              <span
+                className="material-symbols-outlined"
+                style={{ fontSize: "18px" }}
+              >
                 add
               </span>
               <span>Add Task</span>
@@ -209,6 +381,15 @@ export function KanbanBoardClient({
       <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
         {COLUMNS.map((col, colIdx) => {
           const colTasks = filtered.filter((t) => t.status === col.key);
+
+          // Group DONE tasks by Sprint so completed sprints can be collapsed
+          const doneSprints =
+            col.key === "DONE"
+              ? Array.from(
+                  new Set(colTasks.map((t) => t.sprint || "Sprint 1"))
+                ).sort()
+              : [];
+
           return (
             <div
               key={col.key}
@@ -226,134 +407,53 @@ export function KanbanBoardClient({
                 </span>
               </header>
 
-              {colTasks.map((task) => {
-                const checklist = Array.isArray(task.checklistJson)
-                  ? task.checklistJson
-                  : [];
-                const doneSub = checklist.filter((c) => c.done).length;
-                const priorityColor =
-                  task.priority === "HIGH" || task.priority === "BUG"
-                    ? "text-on-rose-container"
-                    : task.priority === "MEDIUM"
-                    ? "text-on-amber-container"
-                    : "text-on-surface-variant";
-
-                return (
-                  <article
-                    key={task.id}
-                    className="bg-surface-container border border-outline-variant rounded p-4 flex flex-col gap-2.5 hover:border-electric-indigo transition-colors"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-sm bg-primary-container text-on-primary-container">
-                        {task.tag}
-                      </span>
-                      <span className={`text-[11px] font-medium ${priorityColor}`}>
-                        {task.priority}
-                      </span>
-                    </div>
-
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-[14px] font-semibold text-on-surface">
-                        {task.title}
-                      </h3>
-                      {canEdit && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            title="Edit task"
-                            onClick={() => openEditTask(task)}
-                            className="text-on-surface-variant hover:text-on-surface"
-                          >
+              {col.key === "DONE" ? (
+                <div className="flex flex-col gap-2.5">
+                  {doneSprints.map((sprintName) => {
+                    const sprintTasks = colTasks.filter(
+                      (t) => (t.sprint || "Sprint 1") === sprintName
+                    );
+                    const isCollapsed = Boolean(collapsedSprints[sprintName]);
+                    return (
+                      <div
+                        key={sprintName}
+                        className="rounded border border-outline-variant bg-surface-container-lowest/60 overflow-hidden"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleSprintCollapse(sprintName)}
+                          className="w-full px-3 py-2 flex items-center justify-between gap-2 bg-surface-container-low hover:bg-surface-container text-left transition-colors"
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <span
-                              className="material-symbols-outlined"
-                              style={{ fontSize: "14px" }}
+                              className="material-symbols-outlined text-emerald-accent"
+                              style={{ fontSize: "16px" }}
                             >
-                              edit
+                              {isCollapsed ? "chevron_right" : "expand_more"}
                             </span>
-                          </button>
-                          <button
-                            type="button"
-                            title="Delete task"
-                            onClick={() => handleDeleteTask(task.id)}
-                            className="text-on-surface-variant hover:text-on-rose-container"
-                          >
-                            <span
-                              className="material-symbols-outlined"
-                              style={{ fontSize: "14px" }}
-                            >
-                              delete
+                            <span className="font-mono text-xs font-semibold text-on-surface truncate">
+                              {sprintName}
                             </span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    <footer className="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant">
-                      <div className="flex items-center gap-2 text-on-surface-variant font-mono text-xs tabular-nums">
-                        {checklist.length > 0 && (
-                          <span className="inline-flex items-center gap-1">
-                            <span
-                              className="material-symbols-outlined"
-                              style={{ fontSize: "14px" }}
-                            >
-                              checklist
-                            </span>
-                            {doneSub}/{checklist.length}
+                          </div>
+                          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-emerald-container text-on-emerald-container shrink-0">
+                            {sprintTasks.length} done
                           </span>
-                        )}
-                        {task.dueDate && (
-                          <span>
-                            {new Date(task.dueDate).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "2-digit",
-                            })}
-                          </span>
+                        </button>
+
+                        {!isCollapsed && (
+                          <div className="p-2 flex flex-col gap-2">
+                            {sprintTasks.map((task) =>
+                              renderTaskCard(task, colIdx)
+                            )}
+                          </div>
                         )}
                       </div>
-
-                      <div className="flex items-center gap-1">
-                        {canEdit && colIdx > 0 && (
-                          <button
-                            type="button"
-                            title="Move Left"
-                            onClick={() =>
-                              moveTask(task.id, COLUMNS[colIdx - 1].key)
-                            }
-                            className="w-6 h-6 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center"
-                          >
-                            <span
-                              className="material-symbols-outlined"
-                              style={{ fontSize: "14px" }}
-                            >
-                              chevron_left
-                            </span>
-                          </button>
-                        )}
-                        {canEdit && colIdx < COLUMNS.length - 1 && (
-                          <button
-                            type="button"
-                            title="Move Right"
-                            onClick={() =>
-                              moveTask(task.id, COLUMNS[colIdx + 1].key)
-                            }
-                            className="w-6 h-6 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center"
-                          >
-                            <span
-                              className="material-symbols-outlined"
-                              style={{ fontSize: "14px" }}
-                            >
-                              chevron_right
-                            </span>
-                          </button>
-                        )}
-                        <div className="w-6 h-6 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-[11px] font-medium">
-                          {task.assigneeInitials}
-                        </div>
-                      </div>
-                    </footer>
-                  </article>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              ) : (
+                colTasks.map((task) => renderTaskCard(task, colIdx))
+              )}
             </div>
           );
         })}
@@ -413,12 +513,27 @@ export function KanbanBoardClient({
                   className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
                 />
                 <input
-                  type="date"
-                  value={newDueDate}
-                  onChange={(e) => setNewDueDate(e.target.value)}
-                  className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  list="sprint-suggestions"
+                  placeholder="Sprint (e.g. Sprint 1)"
+                  value={newSprint}
+                  onChange={(e) => setNewSprint(e.target.value)}
+                  className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm font-mono text-on-surface"
                 />
+                <datalist id="sprint-suggestions">
+                  {uniqueSprints.map((sp) => (
+                    <option key={sp} value={sp} />
+                  ))}
+                  <option value="Sprint 1" />
+                  <option value="Sprint 2" />
+                  <option value="Sprint 3" />
+                </datalist>
               </div>
+              <input
+                type="date"
+                value={newDueDate}
+                onChange={(e) => setNewDueDate(e.target.value)}
+                className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+              />
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"

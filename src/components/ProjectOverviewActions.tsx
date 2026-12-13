@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 export function ProjectOverviewActions({
   project,
+  categories,
   canEdit,
   canDelete,
 }: {
@@ -21,6 +22,7 @@ export function ProjectOverviewActions({
     figmaUrl: string | null;
     deadline: string | null;
   };
+  categories?: Array<{ value: string; label: string }>;
   canEdit: boolean;
   canDelete: boolean;
 }) {
@@ -152,11 +154,20 @@ export function ProjectOverviewActions({
                     onChange={(e) => setCategory(e.target.value)}
                     className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
                   >
-                    <option value="E_COMMERCE">E-Commerce</option>
-                    <option value="CUSTOM_WEB_APP">Custom Web App</option>
-                    <option value="MOBILE_APP">Mobile App</option>
-                    <option value="COMPANY_PROFILE">Company Profile</option>
-                    <option value="LANDING_PAGE">Landing Page</option>
+                    {(categories && categories.length > 0
+                      ? categories
+                      : [
+                          { value: "E_COMMERCE", label: "E-Commerce" },
+                          { value: "CUSTOM_WEB_APP", label: "Custom Web App" },
+                          { value: "MOBILE_APP", label: "Mobile App" },
+                          { value: "COMPANY_PROFILE", label: "Company Profile" },
+                          { value: "LANDING_PAGE", label: "Landing Page" },
+                        ]
+                    ).map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">

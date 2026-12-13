@@ -20,6 +20,7 @@ export async function PATCH(
       status: body.status,
       priority: body.priority,
       tag: body.tag,
+      sprint: body.sprint,
       dueDate: body.dueDate ? new Date(body.dueDate) : undefined,
       assigneeInitials: body.assigneeInitials,
       checklistJson: body.checklistJson,

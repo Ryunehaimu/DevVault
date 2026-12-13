@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 export interface DocItem {
   id: string;
-  category: "ARCHITECTURE" | "DEPLOYMENT" | "USER_MANUAL" | "CHANGELOG";
+  category: string;
   title: string;
   contentMarkdown: string;
   filePath: string | null;
@@ -14,22 +14,35 @@ export interface DocItem {
   updatedAt: string;
 }
 
-const CATEGORY_LABELS: Record<DocItem["category"], string> = {
-  ARCHITECTURE: "Architecture & ERD",
-  DEPLOYMENT: "Deployment Guide",
-  USER_MANUAL: "Client User Manual",
-  CHANGELOG: "Changelog",
-};
+export interface CategoryOption {
+  value: string;
+  label: string;
+}
+
+function normalizeFileUrl(url: string | null): string | null {
+  if (!url) return null;
+  if (url.startsWith("/uploads/")) {
+    return "/api" + url;
+  }
+  return url;
+}
 
 export function DocsClient({
   projectId,
   techStack,
   initialDocs,
+  categories = [
+    { value: "ARCHITECTURE", label: "Architecture & ERD" },
+    { value: "DEPLOYMENT", label: "Deployment Guide" },
+    { value: "USER_MANUAL", label: "Client User Manual" },
+    { value: "CHANGELOG", label: "Changelog" },
+  ],
   canEdit,
 }: {
   projectId: string;
   techStack: string[];
   initialDocs: DocItem[];
+  categories?: CategoryOption[];
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -40,8 +53,9 @@ export function DocsClient({
   const [search, setSearch] = useState("");
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
-  const [newCategory, setNewCategory] =
-    useState<DocItem["category"]>("DEPLOYMENT");
+  const [newCategory, setNewCategory] = useState<string>(
+    categories[0]?.value || "DEPLOYMENT"
+  );
   const [newNotes, setNewNotes] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -155,9 +169,11 @@ export function DocsClient({
     }
   }
 
-  const fileUrl = activeDoc?.filePath || null;
+  const fileUrl = normalizeFileUrl(activeDoc?.filePath || null);
   const isPdf = fileUrl?.toLowerCase().endsWith(".pdf");
   const isImage = /\.(png|jpe?g|gif|webp|svg)$/i.test(fileUrl || "");
+  const getCategoryLabel = (val: string) =>
+    categories.find((c) => c.value === val)?.label || val;
 
   return (
     <>
@@ -202,15 +218,13 @@ export function DocsClient({
           </div>
 
           <div className="flex flex-col gap-4">
-            {(
-              ["ARCHITECTURE", "DEPLOYMENT", "USER_MANUAL", "CHANGELOG"] as const
-            ).map((cat) => {
-              const catDocs = filteredDocs.filter((d) => d.category === cat);
+            {categories.map((cat) => {
+              const catDocs = filteredDocs.filter((d) => d.category === cat.value);
               if (catDocs.length === 0) return null;
               return (
-                <div key={cat} className="flex flex-col gap-1">
+                <div key={cat.value} className="flex flex-col gap-1">
                   <span className="text-[11px] font-medium text-on-surface-variant px-1">
-                    {CATEGORY_LABELS[cat]}
+                    {cat.label}
                   </span>
                   {catDocs.map((doc) => {
                     const isSelected = activeDoc?.id === doc.id;
@@ -262,7 +276,7 @@ export function DocsClient({
               <header className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-outline-variant">
                 <div className="flex flex-col gap-1">
                   <span className="text-[11px] font-medium text-on-primary-container">
-                    {CATEGORY_LABELS[activeDoc.category]}
+                    {getCategoryLabel(activeDoc.category)}
                   </span>
                   <h2 className="font-headline text-xl font-semibold text-on-surface">
                     {activeDoc.title}
@@ -455,15 +469,14 @@ export function DocsClient({
               />
               <select
                 value={newCategory}
-                onChange={(e) =>
-                  setNewCategory(e.target.value as DocItem["category"])
-                }
+                onChange={(e) => setNewCategory(e.target.value)}
                 className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
               >
-                <option value="ARCHITECTURE">Architecture &amp; ERD</option>
-                <option value="DEPLOYMENT">Deployment Guide</option>
-                <option value="USER_MANUAL">Client User Manual</option>
-                <option value="CHANGELOG">Changelog</option>
+                {categories.map((cat) => (
+                  <option key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </option>
+                ))}
               </select>
               <input
                 required

@@ -38,6 +38,7 @@ export function LegalInvoicesClient({
     metaJson: Record<string, string> | null;
   } | null;
   slaDoc: {
+    id: string;
     title: string;
     contentMarkdown: string;
     metaJson: Record<string, string> | null;
@@ -57,7 +58,47 @@ export function LegalInvoicesClient({
   const [contractFilePath, setContractFilePath] = useState<string | null>(
     contractDoc?.filePath || null
   );
+  const [contractDocId, setContractDocId] = useState<string | null>(
+    contractDoc?.id || null
+  );
+  const [slaDocId, setSlaDocId] = useState<string | null>(slaDoc?.id || null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+
+  const [editContractOpen, setEditContractOpen] = useState(false);
+  const [contractDesc, setContractDesc] = useState(
+    contractDoc?.contentMarkdown ||
+      `End-to-end development and delivery agreement for ${projectName}.`
+  );
+  const [contractValue, setContractValue] = useState(
+    contractDoc?.metaJson?.contractValue || "Rp 30.000.000"
+  );
+  const [revisionQuota, setRevisionQuota] = useState(
+    contractDoc?.metaJson?.revisionQuota || "2/3 Revisions Used"
+  );
+  const [contractStatusLabel, setContractStatusLabel] = useState(
+    contractDoc?.metaJson?.statusLabel || "Signed"
+  );
+
+  const [editSlaOpen, setEditSlaOpen] = useState(false);
+  const [slaDesc, setSlaDesc] = useState(
+    slaDoc?.contentMarkdown ||
+      "Covers critical production bugs, payment gateway patches, and server uptime monitoring."
+  );
+  const [freeWarranty, setFreeWarranty] = useState(
+    slaDoc?.metaJson?.freeWarranty || "90 Days Post-Launch"
+  );
+  const [responseTime, setResponseTime] = useState(
+    slaDoc?.metaJson?.responseTime || "< 4 Hours"
+  );
+  const [warrantyExpiry, setWarrantyExpiry] = useState(
+    slaDoc?.metaJson?.warrantyExpiry || "Mar 28, 2027"
+  );
+  const [uptimeTarget, setUptimeTarget] = useState(
+    slaDoc?.metaJson?.uptimeTarget || "99.9% monthly"
+  );
+  const [slaBreaches, setSlaBreaches] = useState(
+    slaDoc?.metaJson?.slaBreaches || "0 SLA Breaches"
+  );
 
   const contractMeta = contractDoc?.metaJson || {
     contractValue: "Rp 30.000.000",
@@ -163,22 +204,127 @@ export function LegalInvoicesClient({
 
   async function handleContractUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file || !contractDoc) return;
+    if (!file) return;
     setUploadingId("contract");
     try {
       const filePath = await uploadFile(file);
       if (filePath) {
-        await fetch(`/api/documents/${contractDoc.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filePath }),
-        });
+        if (contractDocId) {
+          await fetch(`/api/documents/${contractDocId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filePath }),
+          });
+        } else {
+          const res = await fetch("/api/documents", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              projectId,
+              category: "LEGAL",
+              title: "Service Agreement & Contract (SPK/MoU)",
+              contentMarkdown: contractDesc,
+              filePath,
+              isClientVisible: true,
+              metaJson: {
+                contractValue,
+                revisionQuota,
+                statusLabel: contractStatusLabel,
+                fileName: file.name,
+              },
+            }),
+          });
+          if (res.ok) {
+            const created = await res.json();
+            setContractDocId(created.id);
+          }
+        }
         setContractFilePath(filePath);
         router.refresh();
       }
     } finally {
       setUploadingId(null);
     }
+  }
+
+  async function saveContract(e: React.FormEvent) {
+    e.preventDefault();
+    const metaJson = {
+      contractValue,
+      revisionQuota,
+      statusLabel: contractStatusLabel,
+      fileName: contractFilePath?.split("/").pop() || "SPK.pdf",
+    };
+    if (contractDocId) {
+      await fetch(`/api/documents/${contractDocId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contentMarkdown: contractDesc,
+          metaJson,
+        }),
+      });
+    } else {
+      const res = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          category: "LEGAL",
+          title: "Service Agreement & Contract (SPK/MoU)",
+          contentMarkdown: contractDesc,
+          filePath: contractFilePath,
+          isClientVisible: true,
+          metaJson,
+        }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setContractDocId(created.id);
+      }
+    }
+    setEditContractOpen(false);
+    router.refresh();
+  }
+
+  async function saveSla(e: React.FormEvent) {
+    e.preventDefault();
+    const metaJson = {
+      freeWarranty,
+      responseTime,
+      warrantyExpiry,
+      uptimeTarget,
+      slaBreaches,
+    };
+    if (slaDocId) {
+      await fetch(`/api/documents/${slaDocId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contentMarkdown: slaDesc,
+          metaJson,
+        }),
+      });
+    } else {
+      const res = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          category: "SLA",
+          title: "Service Level Agreement (SLA)",
+          contentMarkdown: slaDesc,
+          isClientVisible: true,
+          metaJson,
+        }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setSlaDocId(created.id);
+      }
+    }
+    setEditSlaOpen(false);
+    router.refresh();
   }
 
   async function handleInvoiceProofUpload(
@@ -226,16 +372,30 @@ export function LegalInvoicesClient({
                   Service Agreement &amp; Contract (SPK/MoU)
                 </h2>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-emerald-container text-on-emerald-container border border-emerald-accent/30 text-[11px] font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-accent" />
-                <span>Signed</span>
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-emerald-container text-on-emerald-container border border-emerald-accent/30 text-[11px] font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-accent" />
+                  <span>{contractStatusLabel}</span>
+                </span>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setEditContractOpen(true)}
+                    title="Edit Contract"
+                    className="w-7 h-7 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center"
+                  >
+                    <span
+                      className="material-symbols-outlined"
+                      style={{ fontSize: "14px" }}
+                    >
+                      edit
+                    </span>
+                  </button>
+                )}
+              </div>
             </header>
 
-            <p className="text-sm text-on-surface-variant">
-              {contractDoc?.contentMarkdown ||
-                `End-to-end development and delivery agreement for ${projectName}.`}
-            </p>
+            <p className="text-sm text-on-surface-variant">{contractDesc}</p>
 
             <div className="grid grid-cols-2 gap-4 pt-1">
               <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant">
@@ -243,7 +403,7 @@ export function LegalInvoicesClient({
                   Contract Value
                 </span>
                 <span className="font-headline text-lg font-semibold text-on-surface tabular-nums">
-                  {contractMeta.contractValue}
+                  {contractValue}
                 </span>
               </div>
               <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant">
@@ -251,7 +411,7 @@ export function LegalInvoicesClient({
                   Revision Quota
                 </span>
                 <span className="font-headline text-lg font-semibold text-on-amber-container tabular-nums">
-                  {contractMeta.revisionQuota}
+                  {revisionQuota}
                 </span>
               </div>
             </div>
@@ -264,7 +424,7 @@ export function LegalInvoicesClient({
                 : contractMeta.fileName}
             </span>
             <div className="flex items-center gap-2">
-              {isSuperAdmin && contractDoc && (
+              {isSuperAdmin && (
                 <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary hover:bg-electric-indigo text-[13px] font-medium">
                   <span
                     className="material-symbols-outlined"
@@ -285,7 +445,11 @@ export function LegalInvoicesClient({
               )}
               {contractFilePath && (
                 <a
-                  href={contractFilePath}
+                  href={
+                    contractFilePath.startsWith("/uploads/")
+                      ? "/api" + contractFilePath
+                      : contractFilePath
+                  }
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-on-surface hover:bg-surface-container-highest text-[13px] font-medium"
@@ -317,9 +481,26 @@ export function LegalInvoicesClient({
                   Service Level Agreement (SLA)
                 </h2>
               </div>
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-sm bg-primary-container text-on-primary-container">
-                Active Coverage
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-sm bg-primary-container text-on-primary-container">
+                  Active Coverage
+                </span>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setEditSlaOpen(true)}
+                    title="Edit SLA"
+                    className="w-7 h-7 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center"
+                  >
+                    <span
+                      className="material-symbols-outlined"
+                      style={{ fontSize: "14px" }}
+                    >
+                      edit
+                    </span>
+                  </button>
+                )}
+              </div>
             </header>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -328,7 +509,7 @@ export function LegalInvoicesClient({
                   Free Warranty
                 </span>
                 <span className="font-headline text-base font-semibold text-on-surface">
-                  {slaMeta.freeWarranty}
+                  {freeWarranty}
                 </span>
               </div>
               <div className="p-3 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-1">
@@ -336,7 +517,7 @@ export function LegalInvoicesClient({
                   Response Time
                 </span>
                 <span className="font-headline text-base font-semibold text-on-emerald-container tabular-nums">
-                  {slaMeta.responseTime}
+                  {responseTime}
                 </span>
               </div>
               <div className="p-3 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-1">
@@ -344,23 +525,20 @@ export function LegalInvoicesClient({
                   Warranty Expiry
                 </span>
                 <span className="font-headline text-base font-semibold text-on-surface tabular-nums">
-                  {slaMeta.warrantyExpiry}
+                  {warrantyExpiry}
                 </span>
               </div>
             </div>
 
-            <p className="text-[13px] text-on-surface-variant">
-              {slaDoc?.contentMarkdown ||
-                "Covers critical production bugs, payment gateway patches, and server uptime monitoring."}
-            </p>
+            <p className="text-[13px] text-on-surface-variant">{slaDesc}</p>
           </div>
 
           <footer className="pt-4 border-t border-outline-variant flex items-center justify-between">
             <span className="text-[11px] font-medium text-on-surface-variant">
-              Uptime target: 99.9% monthly
+              Uptime target: {uptimeTarget}
             </span>
             <span className="font-mono text-xs text-on-emerald-container tabular-nums">
-              0 SLA Breaches
+              {slaBreaches}
             </span>
           </footer>
         </article>
@@ -450,12 +628,12 @@ export function LegalInvoicesClient({
                     </td>
                     <td className="px-4 py-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
-                        {inv.proofFilePath && (
+                        {inv.proofFilePath && inv.proofFilePath.startsWith("/") && (
                           <a
                             href={
-                              inv.proofFilePath.startsWith("/")
-                                ? inv.proofFilePath
-                                : "#"
+                              inv.proofFilePath.startsWith("/uploads/")
+                                ? "/api" + inv.proofFilePath
+                                : inv.proofFilePath
                             }
                             target="_blank"
                             rel="noreferrer"
@@ -623,6 +801,192 @@ export function LegalInvoicesClient({
                   className="px-4 py-2 rounded bg-primary text-on-primary text-sm font-medium"
                 >
                   {editingInvId ? "Update Invoice" : "Generate Invoice"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Contract Modal */}
+      {editContractOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 no-print"
+          onClick={() => setEditContractOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-headline text-lg font-semibold text-on-surface">
+              Edit Service Agreement &amp; Contract
+            </h2>
+            <form onSubmit={saveContract} className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-on-surface-variant">
+                  Contract Value
+                </label>
+                <input
+                  required
+                  value={contractValue}
+                  onChange={(e) => setContractValue(e.target.value)}
+                  className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-on-surface-variant">
+                    Revision Quota
+                  </label>
+                  <input
+                    required
+                    value={revisionQuota}
+                    onChange={(e) => setRevisionQuota(e.target.value)}
+                    className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-on-surface-variant">
+                    Status
+                  </label>
+                  <select
+                    value={contractStatusLabel}
+                    onChange={(e) => setContractStatusLabel(e.target.value)}
+                    className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  >
+                    <option value="Signed">Signed</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Pending Signature">Pending Signature</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-on-surface-variant">
+                  Scope Summary
+                </label>
+                <textarea
+                  rows={3}
+                  value={contractDesc}
+                  onChange={(e) => setContractDesc(e.target.value)}
+                  className="p-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditContractOpen(false)}
+                  className="px-4 py-2 rounded bg-surface-container-high text-sm text-on-surface"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded bg-primary text-on-primary text-sm font-medium"
+                >
+                  Save Contract
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit SLA Modal */}
+      {editSlaOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 no-print"
+          onClick={() => setEditSlaOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-headline text-lg font-semibold text-on-surface">
+              Edit Service Level Agreement (SLA)
+            </h2>
+            <form onSubmit={saveSla} className="flex flex-col gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-on-surface-variant">
+                    Free Warranty
+                  </label>
+                  <input
+                    required
+                    value={freeWarranty}
+                    onChange={(e) => setFreeWarranty(e.target.value)}
+                    className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-on-surface-variant">
+                    Response Time
+                  </label>
+                  <input
+                    required
+                    value={responseTime}
+                    onChange={(e) => setResponseTime(e.target.value)}
+                    className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-on-surface-variant">
+                    Warranty Expiry
+                  </label>
+                  <input
+                    required
+                    value={warrantyExpiry}
+                    onChange={(e) => setWarrantyExpiry(e.target.value)}
+                    className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-on-surface-variant">
+                    Uptime Target
+                  </label>
+                  <input
+                    required
+                    value={uptimeTarget}
+                    onChange={(e) => setUptimeTarget(e.target.value)}
+                    className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-on-surface-variant">
+                  SLA Breaches
+                </label>
+                <input
+                  value={slaBreaches}
+                  onChange={(e) => setSlaBreaches(e.target.value)}
+                  className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-on-surface-variant">
+                  Coverage Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={slaDesc}
+                  onChange={(e) => setSlaDesc(e.target.value)}
+                  className="p-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditSlaOpen(false)}
+                  className="px-4 py-2 rounded bg-surface-container-high text-sm text-on-surface"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded bg-primary text-on-primary text-sm font-medium"
+                >
+                  Save SLA
                 </button>
               </div>
             </form>

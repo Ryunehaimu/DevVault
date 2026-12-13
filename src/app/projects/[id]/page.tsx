@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import { ProjectHeader } from "@/components/ProjectHeader";
 import { calcProjectProgress, formatDate } from "@/lib/format";
+import { getMasterOptions } from "@/lib/master-defaults";
 import { ProjectOverviewActions } from "@/components/ProjectOverviewActions";
 import { RepoBranchStatus } from "@/components/RepoBranchStatus";
 
@@ -34,6 +35,7 @@ export default async function ProjectOverviewPage({
     redirect("/");
   }
 
+  const projectCategories = await getMasterOptions("PROJECT_CATEGORY");
   const stack = Array.isArray(project.techStackJson)
     ? (project.techStackJson as string[])
     : [];
@@ -71,6 +73,10 @@ export default async function ProjectOverviewPage({
                     ? project.deadline.toISOString()
                     : null,
                 }}
+                categories={projectCategories.map((c) => ({
+                  value: c.value,
+                  label: c.label,
+                }))}
                 canEdit={session.role !== "CLIENT"}
                 canDelete={session.role === "SUPER_ADMIN"}
               />

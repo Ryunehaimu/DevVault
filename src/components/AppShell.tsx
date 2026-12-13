@@ -67,6 +67,13 @@ export function AppShell({
       roles: ["SUPER_ADMIN", "COLLABORATOR", "CLIENT"],
     },
     {
+      href: "/master-data",
+      label: "Master Dropdowns",
+      icon: "list_alt",
+      active: pathname.startsWith("/master-data"),
+      roles: ["SUPER_ADMIN"],
+    },
+    {
       href: "/users",
       label: "Manage Users",
       icon: "manage_accounts",

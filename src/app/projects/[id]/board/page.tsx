@@ -34,6 +34,7 @@ export default async function ProjectBoardPage({
     status: t.status,
     priority: t.priority,
     tag: t.tag,
+    sprint: t.sprint || "Sprint 1",
     dueDate: t.dueDate ? t.dueDate.toISOString() : null,
     assigneeInitials: t.assigneeInitials,
     checklistJson: Array.isArray(t.checklistJson)

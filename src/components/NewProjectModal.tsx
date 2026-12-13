@@ -17,6 +17,15 @@ export function NewProjectModal({
 }) {
   const router = useRouter();
   const [clients, setClients] = useState<ClientOption[]>([]);
+  const [categories, setCategories] = useState<
+    Array<{ value: string; label: string }>
+  >([
+    { value: "E_COMMERCE", label: "E-Commerce" },
+    { value: "CUSTOM_WEB_APP", label: "Custom Web App" },
+    { value: "MOBILE_APP", label: "Mobile App" },
+    { value: "COMPANY_PROFILE", label: "Company Profile" },
+    { value: "LANDING_PAGE", label: "Landing Page" },
+  ]);
   const [name, setName] = useState("");
   const [clientId, setClientId] = useState("");
   const [category, setCategory] = useState("CUSTOM_WEB_APP");
@@ -38,6 +47,14 @@ export function NewProjectModal({
           if (data.length > 0 && !clientId) {
             setClientId(data[0].id);
           }
+        }
+      })
+      .catch(() => {});
+    fetch("/api/master-options?group=PROJECT_CATEGORY")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
         }
       })
       .catch(() => {});
@@ -143,11 +160,11 @@ export function NewProjectModal({
                 onChange={(e) => setCategory(e.target.value)}
                 className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-electric-indigo"
               >
-                <option value="E_COMMERCE">E-Commerce</option>
-                <option value="CUSTOM_WEB_APP">Custom Web App</option>
-                <option value="MOBILE_APP">Mobile App</option>
-                <option value="COMPANY_PROFILE">Company Profile</option>
-                <option value="LANDING_PAGE">Landing Page</option>
+                {categories.map((cat) => (
+                  <option key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

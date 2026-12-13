@@ -16,6 +16,7 @@ export async function POST(req: Request) {
       status: body.status || "BACKLOG",
       priority: body.priority || "MEDIUM",
       tag: body.tag || "Frontend",
+      sprint: body.sprint || "Sprint 1",
       dueDate: body.dueDate ? new Date(body.dueDate) : null,
       assigneeInitials: body.assigneeInitials || session.avatarInitials,
       checklistJson: body.checklistJson || [],
