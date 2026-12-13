@@ -114,6 +114,7 @@ model Project {
   name             String
   slug             String           @unique
   description      String           @db.Text
+  notes            String?          @db.Text
   category         String           @default("CUSTOM_WEB_APP")
   status           ProjectStatus    @default(ON_PROGRESS)
   techStackJson    Json

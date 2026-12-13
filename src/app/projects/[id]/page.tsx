@@ -7,6 +7,7 @@ import { ProjectHeader } from "@/components/ProjectHeader";
 import { calcProjectProgress, formatDate } from "@/lib/format";
 import { getMasterOptions } from "@/lib/master-defaults";
 import { ProjectOverviewActions } from "@/components/ProjectOverviewActions";
+import { ProjectNotesCard } from "@/components/ProjectNotesCard";
 import { RepoBranchStatus } from "@/components/RepoBranchStatus";
 
 
@@ -126,6 +127,12 @@ export default async function ProjectOverviewPage({
               </div>
             </div>
           </article>
+
+          <ProjectNotesCard
+            projectId={project.id}
+            initialNotes={project.notes}
+            canEdit={hasEditAccess}
+          />
 
           <RepoBranchStatus projectId={project.id} repoUrl={project.repoUrl} />
 

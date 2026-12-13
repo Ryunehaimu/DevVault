@@ -53,10 +53,14 @@ export function KanbanBoardClient({
   const [collapsedSprints, setCollapsedSprints] = useState<
     Record<string, boolean>
   >({});
+  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>(
+    {}
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
   const [newTitle, setNewTitle] = useState("");
+  const [newDescription, setNewDescription] = useState("");
   const [newPriority, setNewPriority] = useState<TaskItem["priority"]>("MEDIUM");
   const [newTag, setNewTag] = useState("Frontend");
   const [newSprint, setNewSprint] = useState("Sprint 1");
@@ -105,6 +109,7 @@ export function KanbanBoardClient({
   function openCreateTask() {
     setEditingTaskId(null);
     setNewTitle("");
+    setNewDescription("");
     setNewPriority("MEDIUM");
     setNewTag("Frontend");
     setNewSprint(
@@ -121,6 +126,7 @@ export function KanbanBoardClient({
   function openEditTask(t: TaskItem) {
     setEditingTaskId(t.id);
     setNewTitle(t.title);
+    setNewDescription(t.description || "");
     setNewPriority(t.priority);
     setNewTag(t.tag);
     setNewSprint(t.sprint || "Sprint 1");
@@ -139,6 +145,7 @@ export function KanbanBoardClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: newTitle,
+          description: newDescription.trim() || null,
           priority: newPriority,
           tag: newTag,
           sprint: newSprint.trim() || "Sprint 1",
@@ -164,6 +171,7 @@ export function KanbanBoardClient({
       body: JSON.stringify({
         projectId,
         title: newTitle,
+        description: newDescription.trim() || null,
         priority: newPriority,
         tag: newTag,
         sprint: newSprint.trim() || "Sprint 1",
@@ -254,6 +262,42 @@ export function KanbanBoardClient({
             </div>
           )}
         </div>
+
+        {task.description && (
+          <div className="rounded bg-surface-container-low border border-outline-variant overflow-hidden">
+            <button
+              type="button"
+              onClick={() =>
+                setExpandedNotes((prev) => ({
+                  ...prev,
+                  [task.id]: !prev[task.id],
+                }))
+              }
+              className="w-full px-2.5 py-1.5 flex items-center justify-between text-[11px] font-medium text-on-surface-variant hover:text-on-surface"
+            >
+              <span className="inline-flex items-center gap-1">
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: "13px" }}
+                >
+                  sticky_note_2
+                </span>
+                <span>Note</span>
+              </span>
+              <span
+                className="material-symbols-outlined"
+                style={{ fontSize: "14px" }}
+              >
+                {expandedNotes[task.id] ? "expand_more" : "chevron_right"}
+              </span>
+            </button>
+            {expandedNotes[task.id] && (
+              <p className="px-2.5 pb-2 pt-1 text-xs text-on-surface-variant whitespace-pre-line border-t border-outline-variant/60">
+                {task.description}
+              </p>
+            )}
+          </div>
+        )}
 
         <footer className="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant">
           <div className="flex items-center gap-2 text-on-surface-variant font-mono text-xs tabular-nums">
@@ -501,6 +545,13 @@ export function KanbanBoardClient({
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+              />
+              <textarea
+                rows={3}
+                placeholder="Task note (optional)..."
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+                className="p-3 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
               />
               <div className="grid grid-cols-2 gap-3">
                 <select

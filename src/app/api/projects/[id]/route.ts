@@ -18,6 +18,7 @@ export async function PATCH(
     data: {
       name: body.name,
       description: body.description,
+      notes: body.notes,
       category: body.category,
       status: body.status,
       techStackJson: body.techStackJson,

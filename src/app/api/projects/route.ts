@@ -49,6 +49,7 @@ export async function POST(req: Request) {
       name: body.name,
       slug,
       description: body.description || "",
+      notes: body.notes || null,
       category: body.category || "CUSTOM_WEB_APP",
       status: body.status || "ON_PROGRESS",
       techStackJson: techStack,
